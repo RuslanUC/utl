@@ -963,8 +963,10 @@ PyType_Spec pyutl_TLObjectType_spec = {
 
 PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
     const utl_MessageDef def = *message_def;
+
+    const size_t ns_size = def.namespace_.size ? def.namespace_.size + 1 : 0;
     
-    const size_t alloc_size = 7 + (def.namespace_.size ? def.namespace_.size + 1 : 0) + def.name.size;
+    const size_t alloc_size = 7 + ns_size + def.name.size;
     char* name = malloc(alloc_size + 1);
     name[alloc_size] = '\0';
     memcpy(name, "_pyutl.", 7);
@@ -972,7 +974,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
         memcpy(name + 7, def.namespace_.data, def.namespace_.size);
         name[7 + def.namespace_.size] = '.';
     }
-    memcpy(name + 7 + def.namespace_.size + 1, def.name.data, def.name.size);
+    memcpy(name + 7 + ns_size, def.name.data, def.name.size);
 
     PyType_Slot slots[] = {
         {Py_tp_base, tlobject_type},
