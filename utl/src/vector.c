@@ -99,7 +99,7 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
     size_t offset = 0;
     for (int32_t i = 0; i < a->size; i++) {
         void* value_a = a->data + offset;
-        void* value_b = a->data + offset;
+        void* value_b = b->data + offset;
 
         switch (a->message_def->type) {
             case FLAGS:
@@ -110,7 +110,7 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
             case DOUBLE:
             case FULL_BOOL:
             case BIT_BOOL: {
-                if (memcmp(value_a, value_b, el_size))
+                if (memcmp(value_a, value_b, el_size) != 0)
                     return false;
                 break;
             }
