@@ -70,7 +70,7 @@ static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int3
             PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
             Py_TLVector_init_message((Py_TLVector*)result_obj, vector);
 
-            break;
+            return result_obj;
         }
 
         case STATIC_FIELDS_END:
