@@ -75,7 +75,7 @@ bool utl_RoVector_equals(const utl_RoVector* a, const utl_RoVector* b) {
     if (a->message_def != NULL && a->message_def->type == TLOBJECT && a->message_def->sub.type_def != b->message_def->sub.type_def)
         return false;
 
-    return memcmp(a->data, b->data, a->size);
+    return !memcmp(a->data, b->data, a->size);
 }
 
 int32_t utl_RoVector_getInt32(const utl_RoVector* vector, const int32_t index) {
