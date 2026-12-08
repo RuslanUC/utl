@@ -545,6 +545,8 @@ static PyObject* Py_TLObject_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), P
     utl_MessageDef* def = PyCapsule_GetPointer(result, NULL);
     Py_TLObject_init_message((Py_TLObject*)self, def, NULL);
 
+    Py_XDECREF(result);
+
     return self;
 }
 
@@ -752,6 +754,7 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
 
     utl_MessageDef* def;
     PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
+    Py_XDECREF(result);
     if(result) {
         def = PyCapsule_GetPointer(result, NULL);
     } else {
