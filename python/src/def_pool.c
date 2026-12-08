@@ -32,7 +32,7 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
 
     const size_t struct_size = sizeof(pyutl_MessageDef);
     const size_t names_arr_size = sizeof(char*) * message_def->fields_num;
-    const size_t nums_arr_size = sizeof(uint8_t) * message_def->fields_num;
+    const size_t nums_arr_size = sizeof(uint16_t) * message_def->fields_num;
     size_t names_buf_size = 0;
 
     for(size_t i = 0; i < message_def->fields_num; ++i)
@@ -44,7 +44,7 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
     cached_def->python_cls = (PyTypeObject*)type;
     cached_def->field_names_buf = (char*)(base_def_ptr + struct_size);
     cached_def->field_names = (char**)(base_def_ptr + struct_size + names_buf_size);
-    cached_def->field_nums = (uint8_t*)(base_def_ptr + struct_size + names_buf_size + names_arr_size);
+    cached_def->field_nums = (uint16_t*)(base_def_ptr + struct_size + names_buf_size + names_arr_size);
 
     size_t names_buf_offset = 0;
     for(size_t i = 0; i < message_def->fields_num; ++i) {

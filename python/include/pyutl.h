@@ -14,7 +14,7 @@ typedef struct pyutl_MessageDef {
 
     char* field_names_buf;
     char** field_names;
-    uint8_t* field_nums;
+    uint16_t* field_nums;
 } pyutl_MessageDef;
 
 typedef struct {
