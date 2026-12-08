@@ -857,6 +857,9 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
 
     size_t read = 0;
     PyObject* result = Py_TLObject_read(cls, view->buf, view->len, &read, read_only, deserialize);
+    if(!result)
+        return NULL;
+
     if(read_only) {
         const Py_TLObject* tl_result = (Py_TLObject*)result;
         tl_result->out_refs[tl_result->ro_message->message_def->fields_num] = memoryview;
