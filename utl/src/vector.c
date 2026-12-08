@@ -121,12 +121,12 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
                 break;
             }
             case TLOBJECT: {
-                if (!utl_Message_equals(value_a, value_b))
+                if (!utl_Message_equals(*(utl_Message**)value_a, *(utl_Message**)value_b))
                     return false;
                 break;
             }
             case VECTOR: {
-                if (!utl_Vector_equals(value_a, value_b))
+                if (!utl_Vector_equals(*(utl_Vector**)value_a, *(utl_Vector**)value_b))
                     return false;
                 break;
             }
