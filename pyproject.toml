@@ -3,7 +3,7 @@ name = "utl"
 version = "0.1.0b1"
 description = "A small Telegram Type Language implementation"
 authors = [{ name = "RuslanUC", email = "dev_ruslan_uc@protonmail.com" }]
-requires-python = ">=3.10,<4.0"
+requires-python = ">=3.11,<4.0"
 readme = "README.md"
 license = "MIT"
 classifiers = [
@@ -57,7 +57,7 @@ source-include = [
 ]
 
 [build-system]
-requires = ["uv_build>=0.11.6,<0.12.0"]
+requires = ["uv_build>=0.12,<0.14"]
 build-backend = "uv_build"
 
 [tool.cibuildwheel]

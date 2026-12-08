@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stdbool.h>
-#include <stdlib.h>
 
 #include "message_def.h"
 #include "vector_hdr.h"
