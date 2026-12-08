@@ -60,7 +60,7 @@ static void pyutl_module_free(void* module) {
     }
 
     hmfree(cache);
-    Py_DECREF(state->py_def_pool);
+    Py_XDECREF(state->py_def_pool);
 }
 
 PyModuleDef _pyutl_module = {
@@ -214,9 +214,8 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
     tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
-    if(!state->py_def_pool || PyModule_AddObject(m, "def_pool", state->py_def_pool))
+    if(!state->py_def_pool || PyModule_AddObjectRef(m, "def_pool", state->py_def_pool))
         goto failed;
-    Py_INCREF(state->py_def_pool);
     state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
     state->defs_cache = NULL;
 
