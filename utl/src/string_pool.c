@@ -10,14 +10,11 @@
 #define UTL_STRING_POOL_STRUCT_NONDATA_SIZE (sizeof(size_t) + sizeof(void*) + sizeof(void*))
 #define UTL_STRING_POOL_OBJECTS_PER_PAGE 8
 
-#define UTL_STRING_POOL_SMALL_SIZE 256
-#define UTL_STRING_POOL_SMALL_SIZE_MAX (UTL_STRING_POOL_SMALL_SIZE - UTL_STRING_POOL_STRUCT_NONDATA_SIZE)
+#define UTL_STRING_POOL_SMALL_SIZE (256)
 
 #define UTL_STRING_POOL_MEDIUM_SIZE (64 * 1024)
-#define UTL_STRING_POOL_MEDIUM_SIZE_MAX (UTL_STRING_POOL_MEDIUM_SIZE - UTL_STRING_POOL_STRUCT_NONDATA_SIZE)
 
 #define UTL_STRING_POOL_BIG_SIZE (2 * 1024 * 1024)
-#define UTL_STRING_POOL_BIG_SIZE_MAX (UTL_STRING_POOL_BIG_SIZE - UTL_STRING_POOL_STRUCT_NONDATA_SIZE)
 
 #define UTL_STRING_POOL_STRUCTS(NAME, DATA_SIZE) struct utl_StringPoolPage##NAME; \
     typedef struct utl_StringPoolObject##NAME { \
@@ -35,17 +32,17 @@
 
 UTL_STRING_POOL_STRUCTS(Base, 0)
 
-UTL_STRING_POOL_STRUCTS(Small, UTL_STRING_POOL_SMALL_SIZE_MAX)
-utl_StringPoolPageSmall* small_current_page = NULL;
-utl_StringPoolObjectSmall* small_free_list = NULL;
+UTL_STRING_POOL_STRUCTS(Small, UTL_STRING_POOL_SMALL_SIZE)
+static utl_StringPoolPageSmall* small_current_page = NULL;
+static utl_StringPoolObjectSmall* small_free_list = NULL;
 
-UTL_STRING_POOL_STRUCTS(Medium, UTL_STRING_POOL_MEDIUM_SIZE_MAX)
-utl_StringPoolPageMedium* medium_current_page = NULL;
-utl_StringPoolObjectMedium* medium_free_list = NULL;
+UTL_STRING_POOL_STRUCTS(Medium, UTL_STRING_POOL_MEDIUM_SIZE)
+static utl_StringPoolPageMedium* medium_current_page = NULL;
+static utl_StringPoolObjectMedium* medium_free_list = NULL;
 
-UTL_STRING_POOL_STRUCTS(Big, UTL_STRING_POOL_BIG_SIZE_MAX)
-utl_StringPoolPageBig* big_current_page = NULL;
-utl_StringPoolObjectBig* big_free_list = NULL;
+UTL_STRING_POOL_STRUCTS(Big, UTL_STRING_POOL_BIG_SIZE)
+static utl_StringPoolPageBig* big_current_page = NULL;
+static utl_StringPoolObjectBig* big_free_list = NULL;
 
 static inline void utl_StringPool_maybe_alloc_new_page(utl_StringPoolPageBase** current_page_p, utl_StringPoolObjectBase** free_list_p, size_t object_size) {
     utl_StringPoolPageBase* current_page = *current_page_p;
@@ -76,7 +73,7 @@ utl_StringView utl_StringPool_alloc(size_t size) {
     ++size; // Because we need to add extra \0 to the end of string
 
     utl_StringPoolObjectBase* string = NULL;
-    if(size <= UTL_STRING_POOL_SMALL_SIZE_MAX) {
+    if(size <= UTL_STRING_POOL_SMALL_SIZE) {
         utl_StringPool_maybe_alloc_new_page(
             (utl_StringPoolPageBase**)&small_current_page,
             (utl_StringPoolObjectBase**)&small_free_list,
@@ -84,7 +81,7 @@ utl_StringView utl_StringPool_alloc(size_t size) {
 
         string = (utl_StringPoolObjectBase*)small_free_list;
         small_free_list = small_free_list->next;
-    } else if(size <= UTL_STRING_POOL_MEDIUM_SIZE_MAX) {
+    } else if(size <= UTL_STRING_POOL_MEDIUM_SIZE) {
         utl_StringPool_maybe_alloc_new_page(
             (utl_StringPoolPageBase**)&medium_current_page,
             (utl_StringPoolObjectBase**)&medium_free_list,
@@ -92,7 +89,7 @@ utl_StringView utl_StringPool_alloc(size_t size) {
 
         string = (utl_StringPoolObjectBase*)medium_free_list;
         medium_free_list = medium_free_list->next;
-    } else if(size <= UTL_STRING_POOL_BIG_SIZE_MAX) {
+    } else if(size <= UTL_STRING_POOL_BIG_SIZE) {
         utl_StringPool_maybe_alloc_new_page(
             (utl_StringPoolPageBase**)&big_current_page,
             (utl_StringPoolObjectBase**)&big_free_list,

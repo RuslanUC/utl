@@ -311,6 +311,7 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
         case BYTES:
         case STRING: {
             utl_Status tmp_status = { .ok = true };
+            // TODO: check that string/bytes does not exceed max string length
             const utl_StringView string = utl_decode_bytes(buf, &tmp_status);
             if(!tmp_status.ok) {
                 if (status)

@@ -193,7 +193,7 @@ void utl_Message_setBool(const utl_Message* message, const utl_FieldDef* field, 
 }
 
 void utl_Message_setBytes_internal(const utl_Message* message, const utl_FieldDef* field, const utl_StringView value, const utl_FieldType check_type) {
-    if (field->type != check_type || value.size > UTL_MAX_STRING_LENGTH) {
+    if (field->type != check_type || value.size > UTL_MAX_STRING_LENGTH - 1) {
         return;
     }
 
