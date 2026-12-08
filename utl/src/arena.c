@@ -1,5 +1,6 @@
 #include "arena.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 
 utl_Arena_page* utl_Arena_alloc_page(const size_t page_size) {
@@ -36,10 +37,14 @@ void utl_Arena_free(utl_Arena* arena) {
     }
 }
 
-void* utl_Arena_alloc(utl_Arena* arena, const size_t n_bytes) {
-    if(arena->page_size == 0 || n_bytes > arena->page_size) {
+void* utl_Arena_alloc(utl_Arena* arena, size_t n_bytes) {
+    const size_t alignment_minus_one = _Alignof(max_align_t) - 1;
+    if (n_bytes > SIZE_MAX - alignment_minus_one)
         return NULL;
-    }
+
+    n_bytes = (n_bytes + alignment_minus_one) & ~alignment_minus_one;
+    if(arena->page_size == 0 || n_bytes > arena->page_size)
+        return NULL;
 
     if(arena->tail->pos + n_bytes > arena->page_size) {
         if(arena->tail->next) {
