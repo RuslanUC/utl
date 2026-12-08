@@ -260,8 +260,8 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             if(PyBytes_AsStringAndSize(item, &buf, &len)) {
                 return false;
             }
-            if(len > UTL_MAX_STRINT_LENGTH) {
-                PyErr_Format(PyExc_ValueError, "bytes object is too big, maximum allowed length is %zu", UTL_MAX_STRINT_LENGTH);
+            if(len > UTL_MAX_STRING_LENGTH) {
+                PyErr_Format(PyExc_ValueError, "bytes object is too big, maximum allowed length is %zu", UTL_MAX_STRING_LENGTH);
                 return false;
             }
             const utl_StringView bytes = {.size = len, .data = buf};
@@ -278,8 +278,8 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             if(!buf) {
                 return false;
             }
-            if(len > UTL_MAX_STRINT_LENGTH) {
-                PyErr_Format(PyExc_ValueError, "string object is too big, maximum allowed length is %zu", UTL_MAX_STRINT_LENGTH);
+            if(len > UTL_MAX_STRING_LENGTH) {
+                PyErr_Format(PyExc_ValueError, "string object is too big, maximum allowed length is %zu", UTL_MAX_STRING_LENGTH);
                 return false;
             }
             const utl_StringView bytes = {.size = len, .data = (char*)buf};

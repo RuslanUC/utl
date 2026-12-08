@@ -307,8 +307,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             if(PyBytes_AsStringAndSize(item, &buf, &len)) {
                 return false;
             }
-            if(len > UTL_MAX_STRINT_LENGTH) {
-                PyErr_Format(PyExc_ValueError, "bytes object is too big, maximum allowed length is %zu", UTL_MAX_STRINT_LENGTH);
+            if(len > UTL_MAX_STRING_LENGTH) {
+                PyErr_Format(PyExc_ValueError, "bytes object is too big, maximum allowed length is %zu", UTL_MAX_STRING_LENGTH);
                 return false;
             }
             const utl_StringView bytes = {
@@ -329,8 +329,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             if(!buf) {
                 return false;
             }
-            if(len > UTL_MAX_STRINT_LENGTH) {
-                PyErr_Format(PyExc_ValueError, "string object is too big, maximum allowed length is %zu", UTL_MAX_STRINT_LENGTH);
+            if(len > UTL_MAX_STRING_LENGTH) {
+                PyErr_Format(PyExc_ValueError, "string object is too big, maximum allowed length is %zu", UTL_MAX_STRING_LENGTH);
                 return false;
             }
             const utl_StringView bytes = {

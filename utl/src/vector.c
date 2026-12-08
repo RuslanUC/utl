@@ -184,7 +184,7 @@ void utl_Vector_appendInt256(utl_Vector* vector, utl_Int256 value) {
 }
 
 void utl_Vector_setBytes_internal(utl_Vector* vector, const int32_t index, const utl_StringView value) {
-    if(value.size > UTL_MAX_STRINT_LENGTH)
+    if(value.size > UTL_MAX_STRING_LENGTH)
         return;
 
     utl_Vector_resize(vector, false);
