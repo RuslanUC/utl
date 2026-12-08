@@ -458,22 +458,19 @@ static PyObject* Py_TLVector_sq_item(const Py_TLVector* self, const ssize_t inde
         return NULL;
     }
 
-    const int32_t index = (int32_t)index_ssize;
+    int32_t index = (int32_t)index_ssize;
     const int32_t vector_size = self->readonly ? utl_RoVector_size(self->ro_vector) : utl_Vector_size(self->vector);
-    if(index >= vector_size) {
+    if((index >= 0 && index >= vector_size) || (index < 0 && index < -vector_size)) {
         PyErr_SetString(PyExc_IndexError, "list index out of range");
         return NULL;
     }
 
+    if(index < 0)
+        index = vector_size + index;
     return Py_TLVector_getitem(self, index);
 }
 
-static void Py_TLVector_remove_at_index(const Py_TLVector* self, const ssize_t index_ssize) {
-    if(index_ssize > INT32_MAX || index_ssize < INT32_MIN) {
-        return;
-    }
-
-    const int32_t index = (int32_t)index_ssize;
+static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t index) {
     const PyObject* old_ref = self->out_refs[index];
 
     if (self->vector->message_def->type == TLOBJECT && old_ref == NULL) {
@@ -492,7 +489,7 @@ static void Py_TLVector_remove_at_index(const Py_TLVector* self, const ssize_t i
     Py_XDECREF(old_ref);
     utl_Vector_remove(self->vector, index);
 
-    const size_t new_size = utl_Vector_size(self->vector);
+    const int32_t new_size = utl_Vector_size(self->vector);
     memcpy(self->out_refs + index, self->out_refs + index + 1, (new_size - index) * sizeof(void*));
     self->out_refs[new_size] = NULL;
 }
@@ -508,12 +505,15 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
         return -1;
     }
 
-    const int32_t index = (int32_t)index_ssize;
-
-    if(index >= utl_Vector_size(self->vector) || (index < 0 && value == NULL)) {
+    int32_t index = (int32_t)index_ssize;
+    const int32_t vector_size = utl_Vector_size(self->vector);
+    if((index >= 0 && index >= vector_size) || (index < 0 && index < -vector_size)) {
         PyErr_SetString(PyExc_IndexError, "list index out of range");
         return -1;
     }
+
+    if(index < 0)
+        index = vector_size + index;
 
     Py_XDECREF(self->out_refs[index]);
 
