@@ -754,9 +754,9 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
 
     utl_MessageDef* def;
     PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
-    Py_XDECREF(result);
     if(result) {
         def = PyCapsule_GetPointer(result, NULL);
+        Py_XDECREF(result);
     } else {
         PyObject* exc = PyErr_Occurred();
         if(!exc) {
