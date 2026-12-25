@@ -816,6 +816,9 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
         Py_TLObject* obj = (Py_TLObject*)cls->tp_alloc(cls, 0);
         Py_TLObject_init_message_ro(obj, message);
 
+        if(!deserialize && bytes_read)
+            *bytes_read += 4;
+
         return (PyObject*)obj;
     } else {
         Py_TLObject* obj = (Py_TLObject*)Py_TLObject_new(cls, NULL, NULL);
@@ -826,9 +829,10 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
             PyErr_Format(PyExc_ValueError, "Failed to read object: %s", status.message);
             return NULL;
         }
-        if(bytes_read) {
+        if(bytes_read)
             *bytes_read = read;
-        }
+        if(!deserialize && bytes_read)
+            *bytes_read += 4;
 
         return (PyObject*)obj;
     }
@@ -854,8 +858,23 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
         return NULL;
     }
 
+    size_t bytesio_position = 0;
+    PyObject* bytesio_position_obj = PyObject_CallMethod(bio, "tell", NULL);
+    if(!bytesio_position_obj) {
+        Py_XDECREF(memoryview);
+        return NULL;
+    }
+
+    bytesio_position = PyLong_AsSize_t(bytesio_position_obj);
+    Py_DECREF(bytesio_position_obj);
+
+    if(bytesio_position == (size_t)-1 && PyErr_Occurred()) {
+        Py_XDECREF(memoryview);
+        return NULL;
+    }
+
     size_t read = 0;
-    PyObject* result = Py_TLObject_read(cls, view->buf, view->len, &read, read_only, deserialize);
+    PyObject* result = Py_TLObject_read(cls, view->buf + bytesio_position, view->len - bytesio_position, &read, read_only, deserialize);
     if(!result)
         return NULL;
 

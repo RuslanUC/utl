@@ -426,3 +426,20 @@ def test_long_string() -> None:
     with pytest.raises(TypeError):
         cls()
 
+
+@pytest.mark.skipif(SKIP_TESTS >= 12, reason="")
+def test_read_multiple_objects_from_bytesio() -> None:
+    inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
+    assert inputPeerUser
+
+    inputUserFromMessage = pyutl.parse_tl("inputUserFromMessage#1da448e2 peer:InputPeer msg_id:int user_id:long = InputUser;", 177, pyutl.TLSection.TYPES)
+    assert inputUserFromMessage
+
+    obj = inputUserFromMessage(peer=inputPeerUser(user_id=123, access_hash=456), msg_id=789, user_id=123123)
+
+    buf = BytesIO(obj.peer.write() + obj.write())
+    read_obj1 = pyutl.TLObject.read(buf)
+    read_obj2 = pyutl.TLObject.read(buf)
+
+    assert read_obj1 == obj.peer
+    assert read_obj2 == obj
