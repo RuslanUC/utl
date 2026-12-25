@@ -515,10 +515,6 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
     if(index < 0)
         index = vector_size + index;
 
-    Py_XDECREF(self->out_refs[index]);
-    if(value == Py_True || value == Py_False)
-        self->out_refs[index] = NULL;
-
     if(value == NULL) {
         Py_TLVector_remove_at_index(self, index);
         return 0;
@@ -528,9 +524,13 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
         return -1;
     }
 
+    Py_XDECREF(self->out_refs[index]);
+
     if(value != Py_True && value != Py_False) {
         self->out_refs[index] = value;
         Py_INCREF(value);
+    } else {
+        self->out_refs[index] = NULL;
     }
 
     return 0;
