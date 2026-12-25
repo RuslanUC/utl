@@ -39,7 +39,7 @@ typedef struct utl_MessageDefVector {
         struct utl_MessageDefVector* vector_def;
     } sub;
     // TODO: change to uint8_t
-    size_t element_size;
+    int32_t element_size;
 } utl_MessageDefVector;
 
 utl_MessageDef* utl_MessageDef_new(utl_Arena* arena);

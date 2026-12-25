@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-void utl_parse_fieldType(utl_DefPool* def_pool, char* line, const size_t size, utl_FieldDef* field, size_t* offset) {
+void utl_parse_fieldType(utl_DefPool* def_pool, char* line, const size_t size, utl_FieldDef* field, int32_t* offset) {
     size_t pos = 0, last = 0;
 
     utl_FieldType field_type;
@@ -238,7 +238,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
     if(message_def->fields_num)
         message_def->fields = (utl_FieldDef*)utl_Arena_alloc(&def_pool->arena, sizeof(utl_FieldDef) * message_def->fields_num);
 
-    size_t offset = 0;
+    int32_t offset = 0;
     for(int i = 0; i < message_def->fields_num; i++) {
         utl_FieldDef* field = &message_def->fields[i];
         field->num = i;

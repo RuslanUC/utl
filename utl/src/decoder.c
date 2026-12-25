@@ -11,15 +11,15 @@
 #include "string_pool.h"
 #include "constants.h"
 
-uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, const size_t n) {
-    if(buf->pos >= buf->size)
+uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, const int32_t n) {
+    if(buf->pos + n > buf->size)
         return NULL;
     uint8_t* ptr = buf->data + buf->pos;
     buf->pos += n;
     return ptr;
 }
 
-static bool check_not_eof(const utl_DecodeBuf* buf, utl_Status* status, const size_t need_bytes) {
+static bool check_not_eof(const utl_DecodeBuf* buf, utl_Status* status, const int32_t need_bytes) {
     if(buf->size - buf->pos >= need_bytes)
         return true;
     if(status) {
@@ -29,7 +29,7 @@ static bool check_not_eof(const utl_DecodeBuf* buf, utl_Status* status, const si
     return false;
 }
 
-uint8_t* utl_DecodeBuf_read_with_oef_check(utl_DecodeBuf* buf, const size_t n) {
+uint8_t* utl_DecodeBuf_read_with_oef_check(utl_DecodeBuf* buf, const int32_t n) {
     if(!check_not_eof(buf, NULL, n))
         return NULL;
     return utl_DecodeBuf_read(buf, n);
@@ -78,7 +78,7 @@ bool utl_decode_bool(utl_DecodeBuf* buffer) {
     return !memcmp(buf, BOOL_TRUE, 4);
 }
 
-utl_StringView emptyStringView = {
+static utl_StringView emptyStringView = {
     .size = 0,
     .data = NULL,
 };
@@ -101,18 +101,18 @@ utl_StringView utl_decode_bytes(utl_DecodeBuf* buffer, utl_Status* status) {
 
     const utl_StringView result = {
         .size = count,
-        .data = (char*)utl_DecodeBuf_read(buffer, count),
+        .data = (char*)utl_DecodeBuf_read(buffer, (int32_t)count),
     };
 
     const uint32_t padding = (count + offset) % 4;
     if(padding) {
-        buffer->pos += 4 - padding;
+        buffer->pos += 4 - (int32_t)padding;
     }
 
     return result;
 }
 
-bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const utl_MessageDefVector* field, utl_DecodeBuf* buf, const size_t size, utl_Status* status) {
+static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const utl_MessageDefVector* field, utl_DecodeBuf* buf, const int32_t size, utl_Status* status) {
     if(field->type < STATIC_FIELDS_END) {
         if(!check_not_eof(buf, status, size * vector->message_def->element_size))
             return false;
@@ -130,7 +130,7 @@ bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const utl_Mess
         return true;
     }
 
-    for(size_t i = 0; i < size; i++) {
+    for(int32_t i = 0; i < size; i++) {
         if(!check_not_eof(buf, status, vector->message_def->element_size))
             return false;
 
@@ -385,7 +385,7 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
     return true;
 }
 
-size_t utl_decode(utl_Message* out_message, utl_DefPool* def_pool, uint8_t* buf, const size_t size, utl_Status* status) {
+int32_t utl_decode(utl_Message* out_message, utl_DefPool* def_pool, uint8_t* buf, const int32_t size, utl_Status* status) {
     if (status)
         status->ok = true;
 
@@ -398,7 +398,7 @@ size_t utl_decode(utl_Message* out_message, utl_DefPool* def_pool, uint8_t* buf,
     const utl_MessageDef def = *out_message->message_def;
 
     if(def.fully_static) {
-        const uint8_t* src = utl_DecodeBuf_read(&buffer, def.size);
+        const uint8_t* src = utl_DecodeBuf_read(&buffer, (int32_t)def.size);
         if(src == NULL) {
             if(status) {
                 status->ok = false;
@@ -407,7 +407,7 @@ size_t utl_decode(utl_Message* out_message, utl_DefPool* def_pool, uint8_t* buf,
             return 0;
         }
         memcpy(out_message->data, src, def.size);
-        return def.size;
+        return (int32_t)def.size;
     }
 
     const utl_FieldDef* fields = def.fields;

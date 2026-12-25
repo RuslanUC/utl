@@ -554,7 +554,6 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
     for(size_t i = 0; i < self->message->message_def->fields_num; ++i) {
         utl_FieldDef field = self->message->message_def->fields[i];
         if(field.type == FLAGS) {
-            PyErr_SetString(PyExc_TypeError, "flag field could not be set");
             continue;
         }
 
