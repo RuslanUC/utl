@@ -443,3 +443,14 @@ def test_read_multiple_objects_from_bytesio() -> None:
 
     assert read_obj1 == obj.peer
     assert read_obj2 == obj
+
+
+@pytest.mark.skipif(SKIP_TESTS >= 13, reason="")
+def test_read_empty_buffer() -> None:
+    cls = pyutl.parse_tl("testIdk#00000002 some_string:string = TestIdk;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    with pytest.raises(ValueError, match="EOF"):
+        cls.read_bytes(b"")
+    with pytest.raises(ValueError, match="EOF"):
+        cls.read(BytesIO())

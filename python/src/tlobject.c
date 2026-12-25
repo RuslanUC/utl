@@ -776,7 +776,7 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
         }
 
         if(buf_len < 4) {
-            PyErr_SetString(PyExc_ValueError, "need at least 4 bytes");
+            PyErr_SetString(PyExc_ValueError, "Unexpected EOF when reading object id");
             return NULL;
         }
         utl_DecodeBuf dbuf = { .data = buf, .pos = 0, .size = 4 };
@@ -795,6 +795,11 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_le
     }
 
     if(!deserialize) {
+        if(buf_len < 4) {
+            PyErr_SetString(PyExc_ValueError, "Unexpected EOF when reading object id");
+            return NULL;
+        }
+
         utl_DecodeBuf dbuf = { .data = buf, .pos = 0, .size = 4 };
         const uint32_t tl_id = utl_decode_uint32(&dbuf);
         if(tl_id != def->id) {
