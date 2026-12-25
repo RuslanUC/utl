@@ -417,3 +417,12 @@ def test_read_deserialize() -> None:
     assert other_obj2.user_id == obj.user_id
     assert other_obj2.access_hash == obj.access_hash
 
+
+@pytest.mark.skipif(SKIP_TESTS >= 11, reason="")
+def test_long_string() -> None:
+    cls = pyutl.parse_tl("testIdk#00000002 some_string:string = TestIdk;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    with pytest.raises(TypeError):
+        cls()
+
