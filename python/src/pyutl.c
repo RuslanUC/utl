@@ -193,6 +193,9 @@ static void pyutl_module_free(void* module) {
     hmfree(cache);
     Py_XDECREF(state->py_def_pool);
     Py_CLEAR(state->bytesio_type);
+    Py_CLEAR(state->tlobject_type);
+    Py_CLEAR(state->tlvector_type);
+    Py_CLEAR(state->tltype_type);
 }
 
 static struct PyModuleDef_Slot pyutl_module_slots[] = {
