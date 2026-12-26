@@ -6,13 +6,13 @@ on:
 
 jobs:
   run_tests:
-    name: Run tests on ${{ matrix.os }}
+    name: Run tests on ${{ matrix.os }} with python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 3
     strategy:
       matrix:
         os: ["ubuntu-latest"]
-        python-version: ["3.13", "3.14", "3.15"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - name: Check out repository code
