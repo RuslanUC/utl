@@ -122,6 +122,9 @@ utl_StringView utl_StringPool_alloc(size_t size) {
         string = (utl_StringPoolObjectBase*)big_free_list;
         big_free_list = big_free_list->next;
     } else {
+#if UTL_STRING_POOL_MUTEX
+        mtx_unlock(&pool_mutex);
+#endif
         return (utl_StringView){
             .size = 0,
             .data = NULL,
