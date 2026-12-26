@@ -145,15 +145,12 @@ utl_StringView utl_RoMessage_getBytes_internal(const utl_RoMessage* message, con
     if(pos < 0)
         return empty;
 
-    uint32_t count = message->data[pos++];
-    if (count >= 254) {
-        count = message->data[pos + 0] + (message->data[pos + 1] << 8) + (message->data[pos + 2] << 16);
-        pos += 3;
-    }
+    const utl_BytesHeader header = utl_bytes_header(message->data + pos);
+    pos += header.header;
 
     return (utl_StringView){
         .data = (char*)(message->data + pos),
-        .size = count,
+        .size = header.count,
     };
 }
 

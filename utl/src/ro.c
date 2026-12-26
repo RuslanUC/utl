@@ -2,25 +2,16 @@
 #include "encoder.h"
 
 static bool skip_bytes(utl_DecodeBuf* buffer) {
-    const uint8_t* buf = utl_DecodeBuf_read_with_oef_check(buffer, 1);
-    if (!buf)
+    const int32_t remaining = buffer->size - buffer->pos;
+    if (remaining < 4)
         return false;
 
-    uint32_t count = (uint8_t)buf[0];
-    uint8_t offset = 1;
-    if (count >= 254) {
-        buf = utl_DecodeBuf_read_with_oef_check(buffer, 3);
-        if (!buf)
-            return false;
-        count = (uint8_t)buf[0] + ((uint8_t)buf[1] << 8) + ((uint8_t)buf[2] << 16);
-        offset = 0;
-    }
+    const utl_BytesHeader header = utl_bytes_header(buffer->data + buffer->pos);
+    const int32_t total = (int32_t)header.header + (int32_t)header.count + header.padding;
+    if (remaining < total)
+        return false;
 
-    const uint32_t padding = (count + offset) % 4;
-    if (!utl_DecodeBuf_read_with_oef_check(buffer, count))
-        return false;
-    if (padding && !utl_DecodeBuf_read_with_oef_check(buffer, 4 - padding))
-        return false;
+    buffer->pos += total;
 
     return true;
 }

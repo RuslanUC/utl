@@ -81,32 +81,22 @@ static utl_StringView emptyStringView = {
 };
 
 utl_StringView utl_decode_bytes(utl_DecodeBuf* buffer, utl_Status* status) {
-    if(!check_not_eof(buffer, status, 1)) {
+    if(!check_not_eof(buffer, status, 4)) {
         return emptyStringView;
     }
-    const uint8_t* buf = utl_DecodeBuf_read(buffer, 1);
-    uint32_t count = (uint8_t)buf[0];
-    uint8_t offset = 1;
-    if(count >= 254) {
-        if(!check_not_eof(buffer, status, 3)) {
-            return emptyStringView;
-        }
-        buf = utl_DecodeBuf_read(buffer, 3);
-        count = (uint8_t)buf[0] + ((uint8_t)buf[1] << 8) + ((uint8_t)buf[2] << 16);
-        offset = 0;
+
+    const utl_BytesHeader header = utl_bytes_header(buffer->data + buffer->pos);
+    buffer->pos += header.header;
+
+    const uint32_t payload_size = header.count + header.padding;
+    if(!check_not_eof(buffer, status, (int32_t)payload_size)) {
+        return emptyStringView;
     }
 
-    const utl_StringView result = {
-        .size = count,
-        .data = (char*)utl_DecodeBuf_read(buffer, (int32_t)count),
+    return (utl_StringView){
+        .size = header.count,
+        .data = (char*)utl_DecodeBuf_read(buffer, (int32_t)payload_size),
     };
-
-    const uint32_t padding = (count + offset) % 4;
-    if(padding) {
-        buffer->pos += 4 - (int32_t)padding;
-    }
-
-    return result;
 }
 
 static size_t min_vector_element_size(const utl_MessageDefVector* vector_def) {

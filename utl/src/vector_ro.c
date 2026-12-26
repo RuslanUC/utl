@@ -156,15 +156,12 @@ utl_StringView utl_RoVector_getBytes_internal(const utl_RoVector* vector, const 
     if(pos < 0)
         return empty;
 
-    uint32_t count = vector->data[pos++];
-    if (count >= 254) {
-        count = vector->data[pos + 0] + (vector->data[pos + 1] << 8) + (vector->data[pos + 2] << 16);
-        pos += 3;
-    }
+    const utl_BytesHeader header = utl_bytes_header(vector->data + pos);
+    pos += header.header;
 
     return (utl_StringView){
         .data = (char*)(vector->data + pos),
-        .size = count,
+        .size = header.count,
     };
 }
 

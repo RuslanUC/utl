@@ -10,6 +10,27 @@ typedef struct utl_DecodeBuf {
     int32_t size;
 } utl_DecodeBuf;
 
+typedef struct utl_BytesHeader {
+    uint32_t count;
+    uint8_t header;
+    uint8_t padding;
+} utl_BytesHeader;
+
+static inline utl_BytesHeader utl_bytes_header(const uint8_t* data) {
+    if (data[0] < 254) {
+        const int padding = (data[0] + 1) % 4;
+        return (utl_BytesHeader){ .count = data[0], .header = 1, .padding = padding ? 4 - padding : 0 };
+    }
+
+    const uint32_t count = (uint32_t)data[1] | ((uint32_t)data[2] << 8) | ((uint32_t)data[3] << 16);
+    const uint8_t padding = (uint8_t)(count % 4);
+    return (utl_BytesHeader){
+        .count = count,
+        .header = 4,
+        .padding = padding ? 4 - padding : 0,
+    };
+}
+
 uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, int32_t n);
 uint8_t* utl_DecodeBuf_read_with_oef_check(utl_DecodeBuf* buf, int32_t n);
 
