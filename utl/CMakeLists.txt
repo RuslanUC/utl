@@ -18,8 +18,7 @@ add_library(utl STATIC
         src/decoder.c
         src/parser.c
         src/stb_ds.c
-        src/logging.c
-        src/scratch_alloc.c)
+        src/logging.c)
 target_include_directories(utl PUBLIC include)
 target_compile_options(utl PUBLIC -fPIC -Wall -Wextra)
 
