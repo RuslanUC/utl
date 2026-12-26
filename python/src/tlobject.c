@@ -748,7 +748,7 @@ static PyObject* Py_TLObject_compare(const Py_TLObject* self, PyObject* other_, 
     Py_RETURN_FALSE;
 }
 
-static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, size_t buf_len, size_t* bytes_read, const bool read_only, const bool deserialize) {
+static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_len, size_t* bytes_read, const bool read_only, const bool deserialize) {
     const pyutl_ModuleState* state = pyutl_ModuleState_get();
 
     utl_MessageDef* def;
@@ -878,8 +878,16 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
         return NULL;
     }
 
+    const size_t buf_len = view->len - bytesio_position;
+    // TODO: truncate to INT32_MAX instead?
+    if(buf_len > INT32_MAX) {
+        PyErr_Format(PyExc_ValueError, "Buffer length (%zu) is bigger than %zu", buf_len, INT32_MAX);
+        Py_XDECREF(memoryview);
+        return NULL;
+    }
+
     size_t read = 0;
-    PyObject* result = Py_TLObject_read(cls, view->buf + bytesio_position, view->len - bytesio_position, &read, read_only, deserialize);
+    PyObject* result = Py_TLObject_read(cls, view->buf + bytesio_position, (int32_t)buf_len, &read, read_only, deserialize);
     if(!result)
         return NULL;
 
@@ -916,7 +924,13 @@ static PyObject* pyutl_internal_tlobject_read_bytes(PyTypeObject* cls, PyObject*
         return NULL;
     }
 
-    PyObject* result = Py_TLObject_read(cls, buf, buf_len, NULL, read_only, deserialize);
+    // TODO: truncate to INT32_MAX instead?
+    if(buf_len > INT32_MAX) {
+        PyErr_Format(PyExc_ValueError, "Buffer length (%zu) is bigger than %zu", buf_len, INT32_MAX);
+        return NULL;
+    }
+
+    PyObject* result = Py_TLObject_read(cls, buf, (int32_t)buf_len, NULL, read_only, deserialize);
     if(result && read_only) {
         PyObject* bytes;
         if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O!|p", kwlist, &PyBytes_Type, &bytes, &read_only)) {

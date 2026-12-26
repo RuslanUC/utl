@@ -11,7 +11,7 @@
 #include "decoder.h"
 #include "ro.h"
 
-utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, const size_t size, size_t* bytes_read) {
+utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, const int32_t size, size_t* bytes_read) {
     utl_RoMessage* message = malloc(sizeof(utl_RoMessage) + sizeof(int32_t) * message_def->fields_num);
     message->message_def = message_def;
     message->userdata = NULL;

@@ -16,7 +16,7 @@ typedef struct utl_RoMessage {
     int32_t* field_positions;
 } utl_RoMessage;
 
-utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, size_t* bytes_read);
+utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, int32_t size, size_t* bytes_read);
 void utl_RoMessage_free(utl_RoMessage* message);
 
 bool utl_RoMessage_hasField(const utl_RoMessage* message, const utl_FieldDef* field);
