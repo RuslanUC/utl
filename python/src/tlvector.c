@@ -221,7 +221,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 return false;
             }
             utl_Int128 result;
-#if PY_MINOR_VERSION < 13
+#if PY_VERSION_HEX < 0x030D0000
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true) < 0)
 #else
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true, true) < 0)
@@ -238,7 +238,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 return false;
             }
             utl_Int256 result;
-#if PY_MINOR_VERSION < 13
+#if PY_VERSION_HEX < 0x030D0000
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true) < 0)
 #else
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true, true) < 0)

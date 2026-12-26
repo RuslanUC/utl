@@ -260,7 +260,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 return false;
             }
             const utl_Int128 bytes = {{0}};
-#if PY_MINOR_VERSION < 13
+#if PY_VERSION_HEX < 0x030D0000
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true) < 0)
 #else
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true, true) < 0)
@@ -279,7 +279,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 return false;
             }
             const utl_Int256 bytes = {{0}};
-#if PY_MINOR_VERSION < 13
+#if PY_VERSION_HEX < 0x030D0000
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true) < 0)
 #else
             if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true, true) < 0)
@@ -765,6 +765,8 @@ static PyObject* Py_TLObject_compare(const Py_TLObject* self, PyObject* other_, 
 
 static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_len, size_t* bytes_read, const bool read_only, const bool deserialize) {
     const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
 
     utl_MessageDef* def;
     PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");

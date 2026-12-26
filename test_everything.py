@@ -668,3 +668,16 @@ def test_set_unknown_attribute_raises_attribute_error() -> None:
 
     obj.lat = 3.0
     assert obj.lat == 3.0
+
+
+def test_dynamic_type_name_lifetime() -> None:
+    cls = pyutl.parse_tl("testTypeNameLifetime#00000013 some_string:string = TestTypeNameLifetime;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(some_string="x")
+
+    with pytest.raises(AttributeError, match=r"_pyutl\.testTypeNameLifetime"):
+        obj.nonexistent_attribute
+
+    assert cls.__name__ == "testTypeNameLifetime"
+    assert cls.__module__ == "_pyutl"

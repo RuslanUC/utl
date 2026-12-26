@@ -11,31 +11,49 @@ PyTypeObject* tlvector_type;
 PyTypeObject* tltype_type;
 PyObject* bytesio_type;
 
-PyObject* pyutl_parse_tl(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_parse((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_parse_tl(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_parse((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyObject* pyutl_has_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_has_type((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_has_type(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_has_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyObject* pyutl_get_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_get_type((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_get_type(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_get_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyObject* pyutl_create_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_create_type((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_create_type(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_create_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyObject* pyutl_has_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_has_constructor((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_has_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_has_constructor((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyObject* pyutl_get_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
-    return Py_DefPool_get_constructor((const Py_DefPool*)pyutl_ModuleState_get()->py_def_pool, args);
+static PyObject* pyutl_get_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+    return Py_DefPool_get_constructor((const Py_DefPool*)state->py_def_pool, args);
 }
 
-PyMethodDef method_table[] = {
+static PyMethodDef method_table[] = {
     {"parse_tl", (PyCFunction)pyutl_parse_tl, METH_VARARGS, 0,},
     {"has_type", (PyCFunction)pyutl_has_type, METH_VARARGS, 0,},
     {"get_type", (PyCFunction)pyutl_get_type, METH_VARARGS, 0,},
@@ -61,20 +79,24 @@ static void pyutl_module_free(void* module) {
 
     hmfree(cache);
     Py_XDECREF(state->py_def_pool);
+    Py_CLEAR(bytesio_type);
 }
 
-PyModuleDef _pyutl_module = {
-    PyModuleDef_HEAD_INIT,
-    "_pyutl",
-    0,
-    sizeof(pyutl_ModuleState),
-    method_table,
+static PyModuleDef pyutl_module = {
+    .m_base = PyModuleDef_HEAD_INIT,
+    .m_name = "_pyutl",
+    .m_doc = 0,
+    .m_size = sizeof(pyutl_ModuleState),
+    .m_methods = method_table,
     .m_free = pyutl_module_free,
 };
 
 pyutl_ModuleState* pyutl_ModuleState_get() {
-    PyObject* module = PyState_FindModule(&_pyutl_module);
-    assert(module);
+    PyObject* module = PyState_FindModule(&pyutl_module);
+    if(!module) {
+        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
+        return NULL;
+    }
     return PyModule_GetState(module);
 }
 
@@ -148,7 +170,7 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
     PyObject* seq_ret = NULL;
     PyObject* io = NULL;
 
-    PyObject* m = PyModule_Create(&_pyutl_module);
+    PyObject* m = PyModule_Create(&pyutl_module);
     if(!m) {
         goto failed;
     }
@@ -173,13 +195,13 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
         goto failed;
     }
 
-    if(PyModule_AddObject(m, "TLObject", pyutl_TLObjectType)) {
+    if(PyModule_AddObjectRef(m, "TLObject", pyutl_TLObjectType)) {
         goto failed;
     }
-    if(PyModule_AddObject(m, "TLVector", pyutl_TLVectorType)) {
+    if(PyModule_AddObjectRef(m, "TLVector", pyutl_TLVectorType)) {
         goto failed;
     }
-    if(PyModule_AddObject(m, "TLType", pyutl_TLTypeType)) {
+    if(PyModule_AddObjectRef(m, "TLType", pyutl_TLTypeType)) {
         goto failed;
     }
 
@@ -213,11 +235,16 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
     tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
     tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
+    Py_CLEAR(pyutl_TLObjectType);
+    Py_CLEAR(pyutl_TLVectorType);
+    Py_CLEAR(pyutl_TLTypeType);
+
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
     if(!state->py_def_pool || PyModule_AddObjectRef(m, "def_pool", state->py_def_pool))
         goto failed;
     state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
     state->defs_cache = NULL;
+    Py_CLEAR(pyutl_DefPoolType);
 
 #ifdef GDB_CHECK_AVAILABLE
     {
@@ -233,7 +260,7 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
     return m;
 
 failed:
-    Py_XDECREF(bytesio_type);
+    Py_CLEAR(bytesio_type);
     Py_XDECREF(io);
     Py_XDECREF(collections);
     Py_XDECREF(seq);

@@ -2,6 +2,8 @@
 #include "pyutl.h"
 #include "tltype.h"
 
+#include "string_pool.h"
+
 
 static PyType_Slot Py_TLObject_slots[] = {
     {0, NULL}
@@ -17,16 +19,17 @@ PyType_Spec pyutl_TLTypeType_spec = {
 
 PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
     pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
 
     const ptrdiff_t cached_def_idx = hmgeti(state->defs_cache, (intptr_t)type_def);
     if(cached_def_idx >= 0)
         return (PyObject*)state->defs_cache[cached_def_idx].value->python_cls;
 
     const size_t alloc_size = 7 + type_def->name.size;
-    char* name = malloc(alloc_size + 1);
-    name[alloc_size] = '\0';
-    memcpy(name, "_pyutl.", 7);
-    memcpy(name + 7, type_def->name.data, type_def->name.size);
+    utl_StringView name_view = utl_StringPool_alloc(alloc_size + 1);
+    memcpy(name_view.data, "_pyutl.", 7);
+    memcpy(name_view.data + 7, type_def->name.data, type_def->name.size);
 
     PyType_Slot slots[] = {
         {Py_tp_base, tltype_type},
@@ -34,7 +37,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
     };
 
     PyType_Spec spec = {
-        name,
+        name_view.data,
         0,
         0,
         Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
@@ -42,8 +45,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
     };
 
     PyObject* new_type = PyType_FromSpec(&spec);
-    // TODO: i have no idea what to do with this memory, if i free it - it breaks type name in python, if dont - then it is a memory leak
-    // free(name);
+    utl_StringPool_free(name_view);
     if(!new_type) {
         return 0;
     }
