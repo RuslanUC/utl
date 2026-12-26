@@ -82,6 +82,9 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
     if (a == b) {
         return true;
     }
+    if (a == NULL || b == NULL) {
+        return false;
+    }
     if (a->size != b->size) {
         return false;
     }

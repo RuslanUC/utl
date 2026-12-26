@@ -76,6 +76,8 @@ bool utl_Message_equals(const utl_Message* a, const utl_Message* b) {
     if (a == b) {
         return true;
     }
+    if(a == NULL || b == NULL)
+        return false;
     if (a->message_def != b->message_def) {
         return false;
     }

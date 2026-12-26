@@ -32,6 +32,12 @@ bool utl_StringView_equals(const utl_StringView a, const utl_StringView b) {
     if(a.size != b.size) {
         return false;
     }
+    if(a.size == 0) {
+        return true;
+    }
+    if(a.data == NULL || b.data == NULL) {
+        return a.data == b.data;
+    }
 
     return !memcmp(a.data, b.data, a.size);
 }
