@@ -8,7 +8,7 @@ void utl_parse_fieldType(utl_DefPool* def_pool, char* line, const size_t size, u
     utl_FieldType field_type;
 
     while(pos < size && line[pos] != '<') ++pos;
-    if(line[pos] == '<') {
+    if(pos < size && line[pos] == '<') {
         // probably vector
         utl_MessageDefVector* vector_def = utl_MessageDefVector_new(&def_pool->arena);
         field->type = VECTOR;
@@ -19,7 +19,7 @@ void utl_parse_fieldType(utl_DefPool* def_pool, char* line, const size_t size, u
         last = pos;
 
         while(pos < size && line[pos] != '>') ++pos;
-        if(line[pos] != '>') {
+        if(pos < size && line[pos] != '>') {
             // TODO: fail
             return;
         }
@@ -109,7 +109,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
         return 0;
     }
 
-    if(line[pos] == '.') {
+    if(pos < size && line[pos] == '.') {
         message_def->namespace_ = utl_StringView_new(&def_pool->arena, pos - last);
         memcpy(message_def->namespace_.data, line, pos);
 
@@ -118,7 +118,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
             ++pos;
         }
 
-        if(line[pos] != '#') {
+        if(pos >= size || line[pos] != '#') {
             // tl id (after namespace) not found, probably end of string is reached
             if(status) {
                 status->ok = false;
@@ -131,7 +131,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
 
         message_def->name = utl_StringView_new(&def_pool->arena, pos - last);
         memcpy(message_def->name.data, line + last, pos - last);
-    } else if(line[pos] == '#') {
+    } else if(pos < size && line[pos] == '#') {
         message_def->name = utl_StringView_new(&def_pool->arena, pos - last);
         memcpy(message_def->name.data, line + last, pos - last);
     } else {
@@ -184,7 +184,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
     }
     const size_t fields_end = pos - 1;
 
-    if(line[pos] != '=') {
+    if(pos >= size || line[pos] != '=') {
         // type (after "=") expected, but end of string is reached
         if(status) {
             status->ok = false;
@@ -200,7 +200,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
     last = pos;
 
     while(pos < size && line[pos] != ';') ++pos;
-    if(line[pos] != ';') {
+    if(pos >= size || line[pos] != ';') {
         // ";" expected, but end of string is reached
         if(status) {
             status->ok = false;
@@ -258,7 +258,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
 
         while(pos < size && line[pos] != ' ' && line[pos] != '?') ++pos;
 
-        if(line[pos] == '?') {
+        if(pos < size && line[pos] == '?') {
             const uint8_t count = pos - last;
             if(count < 7 || (line[last + 5] != '.' && line[last + 6] != '.')) {
                 // "flags.X" expected, but end of string is reached
@@ -305,7 +305,7 @@ utl_MessageDef* utl_parse_line(utl_DefPool* def_pool, char* line, uint32_t size,
             while(pos < size && line[pos] != ' ') ++pos;
 
             utl_parse_fieldType(def_pool, line + last, pos - last, field, &offset);
-        } else if(line[pos] == ' ') {
+        } else if(pos >= size || line[pos] == ' ') {
             utl_parse_fieldType(def_pool, line + last, pos - last, field, &offset);
         } else {
             // Field type expected, but end of string is reached

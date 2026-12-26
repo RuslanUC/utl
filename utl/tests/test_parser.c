@@ -1,5 +1,19 @@
+#include <stdlib.h>
+#include <string.h>
 #include <unity.h>
 #include "parser.h"
+
+static utl_MessageDef* parse_exact_length(utl_DefPool* pool, const char* source, utl_Status* status) {
+    const size_t size = strlen(source);
+    char* line = (char*)malloc(size);
+    TEST_ASSERT_NOT_NULL(line);
+    memcpy(line, source, size);
+
+    utl_MessageDef* message_def = utl_parse_line(pool, line, (uint32_t)size, status);
+
+    free(line);
+    return message_def;
+}
 
 void setUp() {
 }
@@ -251,6 +265,46 @@ void test_MessageVectorFieldNested3d() {
     utl_DefPool_free(pool);
 }
 
+void test_MessageNotNulTerminated_Valid() {
+    utl_DefPool* pool = utl_DefPool_new();
+
+    utl_Status status;
+    utl_MessageDef* message_def = parse_exact_length(pool, "test#12345678 a:int b:vector<int> = Test;", &status);
+
+    TEST_ASSERT_TRUE(status.ok);
+    TEST_ASSERT_NOT_NULL(message_def);
+    TEST_ASSERT_EQUAL_HEX16(0x12345678, message_def->id);
+    TEST_ASSERT_EQUAL(2, message_def->fields_num);
+    TEST_ASSERT_EQUAL(INT32, message_def->fields[0].type);
+    TEST_ASSERT_EQUAL(VECTOR, message_def->fields[1].type);
+
+    utl_DefPool_free(pool);
+}
+
+void test_MessageNotNulTerminated_Truncated_MustReturnNULL() {
+    utl_DefPool* pool = utl_DefPool_new();
+
+    const char* truncated[] = {
+        "abc",
+        "abc.",
+        "abc.def",
+        "a#1",
+        "a#1 = T",
+        "a#1 b:",
+        "a#1 b:int",
+    };
+
+    for(size_t i = 0; i < sizeof(truncated) / sizeof(truncated[0]); i++) {
+        utl_Status status;
+        utl_MessageDef* message_def = parse_exact_length(pool, truncated[i], &status);
+
+        TEST_ASSERT_FALSE(status.ok);
+        TEST_ASSERT_NULL(message_def);
+    }
+
+    utl_DefPool_free(pool);
+}
+
 int main() {
     UNITY_BEGIN();
 
@@ -266,6 +320,8 @@ int main() {
     RUN_TEST(test_MessageWithFlags);
     RUN_TEST(test_MessageVectorField);
     RUN_TEST(test_MessageVectorFieldNested3d);
+    RUN_TEST(test_MessageNotNulTerminated_Valid);
+    RUN_TEST(test_MessageNotNulTerminated_Truncated_MustReturnNULL);
 
     return UNITY_END();
 }
