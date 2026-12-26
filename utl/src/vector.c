@@ -156,7 +156,6 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
 UTL_VECTOR_APPEND(Int32, INT32, vector->size++, int32_t)
 UTL_VECTOR_APPEND(Int64, INT64, vector->size++, int64_t)
 UTL_VECTOR_APPEND(Double, DOUBLE, vector->size++, double)
-UTL_VECTOR_APPEND(Bool, FULL_BOOL, vector->size++, bool)
 UTL_VECTOR_APPEND(Message, TLOBJECT, vector->size++, utl_Message*)
 UTL_VECTOR_APPEND(Vector, VECTOR, vector->size++, utl_Vector*)
 
@@ -203,6 +202,14 @@ void utl_Vector_appendString(utl_Vector* vector, utl_StringView value) {
 
     utl_Vector_resize(vector);
     utl_Vector_setBytes_internal(vector, vector->size++, value);
+}
+
+void utl_Vector_appendBool(utl_Vector* vector, bool value) {
+    if (vector->message_def->type != FULL_BOOL)
+        return;
+
+    utl_Vector_resize(vector);
+    utl_Vector_setBool(vector, vector->size++, value);
 }
 
 #define UTL_VECTOR_SET(NAME, TL_TYPE, C_TYPE) void utl_Vector_set##NAME(const utl_Vector* vector, const int32_t index, C_TYPE value) { \

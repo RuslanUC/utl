@@ -266,6 +266,31 @@ void test_MessageWithBitBoolDecode() {
     utl_DefPool_free(pool);
 }
 
+void test_VectorBoolAppend() {
+    utl_DefPool* pool = utl_DefPool_new();
+    static const char tl[] = "boolvec#00000032 v:vector<Bool> = BoolVec;";
+    utl_MessageDef* message_def = utl_parse_line(pool, tl, sizeof(tl) - 1, NULL);
+    TEST_ASSERT_NOT_NULL(message_def);
+
+    utl_Vector* vector = utl_Vector_new(message_def->fields[0].sub.vector_def, 0);
+    TEST_ASSERT_NOT_NULL(vector);
+
+    utl_Vector_appendBool(vector, false);
+    utl_Vector_appendBool(vector, true);
+    utl_Vector_appendBool(vector, false);
+
+    TEST_ASSERT_EQUAL_INT32(3, utl_Vector_size(vector));
+    TEST_ASSERT_FALSE(utl_Vector_getBool(vector, 0));
+    TEST_ASSERT_TRUE(utl_Vector_getBool(vector, 1));
+    TEST_ASSERT_FALSE(utl_Vector_getBool(vector, 2));
+
+    utl_Vector_setBool(vector, 0, true);
+    TEST_ASSERT_TRUE(utl_Vector_getBool(vector, 0));
+
+    utl_Vector_free(vector);
+    utl_DefPool_free(pool);
+}
+
 int main() {
     UNITY_BEGIN();
 
@@ -278,6 +303,7 @@ int main() {
     RUN_TEST(test_MessageWithFlagsDecode);
     RUN_TEST(test_MessageWithBitBoolEncode);
     RUN_TEST(test_MessageWithBitBoolDecode);
+    RUN_TEST(test_VectorBoolAppend);
     // TODO: tests with vectors and nested objects
 
     return UNITY_END();
