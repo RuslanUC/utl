@@ -51,7 +51,8 @@ wheel.packages = ["pyutl"]
 UTL_BUILD_TESTS = "OFF"
 
 [tool.cibuildwheel]
-build = "{cp311,cp312,cp313,pp310}-{many,musl}linux_{x86_64,i686,aarch64,armv7l}"
+# TODO: build for pypy
+build = "{cp311,cp312,cp313}-{many,musl}linux_{x86_64,i686,aarch64,armv7l}"
 test-command = "python -c \"import pyutl._pyutl as m; assert m.__file__.endswith(('.so', '.pyd')), m.__file__\""
 
 [tool.cibuildwheel.linux]
