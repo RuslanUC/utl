@@ -177,10 +177,15 @@ def test_vector() -> None:
     assert photoSizeProgressive
 
     obj = photoSizeProgressive(type="test", w=123, h=456, sizes=[1, 2, 3, 4, 5])
+    assert len(obj.sizes) == 5
+    assert list(obj.sizes) == [1, 2, 3, 4, 5]
     assert obj.sizes[0] == 1
-    assert obj.sizes[4] == 5
+    assert obj.sizes[1] == 2
+    assert obj.sizes[-1] == 5
     obj.sizes.append(6)
     obj.sizes[2] = 9
+    assert len(obj.sizes) == 6
+    assert list(obj.sizes) == [1, 2, 9, 4, 5, 6]
     assert obj.sizes[5] == 6
     assert obj.sizes[2] == 9
 
@@ -192,12 +197,37 @@ def test_vector() -> None:
     assert obj2.type == obj.type
     assert obj2.w == obj.w
     assert obj2.h == obj.h
+    assert len(obj2.sizes) == 6
+    assert list(obj2.sizes) == [1, 2, 9, 4, 5, 6]
     assert obj2.sizes[0] == obj.sizes[0]
     assert obj2.sizes[4] == obj.sizes[4]
     assert obj2.sizes == obj.sizes
     assert obj2.sizes is not obj.sizes
     assert bio.tell() == len(bio.getvalue())
     assert bio.read() == b""
+
+
+def test_vector_nested() -> None:
+    nested = pyutl.parse_tl("testNestedVector#00000024 xs:Vector<Vector<int>> = TestNestedVector;", 177, pyutl.TLSection.TYPES)
+    assert nested
+
+    obj_nested = nested(xs=[[1, 2, 3], [4, 5]])
+    assert len(obj_nested.xs) == 2
+    assert list(obj_nested.xs[0]) == [1, 2, 3]
+    assert list(obj_nested.xs[1]) == [4, 5]
+    assert obj_nested.xs[0][0] == 1
+    assert obj_nested.xs[1][1] == 5
+
+    obj_nested.xs.append([6, 7])
+    assert len(obj_nested.xs) == 3
+    assert isinstance(obj_nested.xs[2], type(obj_nested.xs))
+    assert obj_nested.xs[2] is obj_nested.xs[2]
+    assert len(obj_nested.xs[2]) == 2
+    assert list(obj_nested.xs[2]) == [6, 7]
+    assert obj_nested.xs[2][1] == 7
+
+    obj_nested2 = nested.deserialize_bytes(obj_nested.write()[4:])
+    assert len(obj_nested2.xs) == 3
 
 
 def test_creation_from_python_type_annotated_class() -> None:

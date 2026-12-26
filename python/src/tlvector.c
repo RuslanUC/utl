@@ -538,6 +538,10 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
     return 0;
 }
 
+static Py_ssize_t Py_TLVector_sq_length(const Py_TLVector* self) {
+    return self->readonly ? utl_RoVector_size(self->ro_vector) : utl_Vector_size(self->vector);
+}
+
 static PyObject* Py_TLVector_repr(const Py_TLVector* self) {
     const int32_t size = self->readonly ? utl_RoVector_size(self->ro_vector) : utl_Vector_size(self->vector);
     const int32_t alloc_size = size * 8;
@@ -653,9 +657,12 @@ static PyObject* Py_TLVector_append(Py_TLVector* self, PyObject* args) {
             }
         }
 
-        self->out_refs[index] = obj;
-
-        Py_INCREF(obj);
+        if(self->vector->message_def->type == VECTOR) {
+            self->out_refs[index] = NULL;
+        } else {
+            self->out_refs[index] = obj;
+            Py_INCREF(obj);
+        }
     }
 
     Py_RETURN_NONE;
@@ -671,6 +678,7 @@ static PyType_Slot Py_TLVector_slots[] = {
     {Py_tp_hash, PyObject_HashNotImplemented},
     {Py_tp_methods, Py_TLVector_methods},
     {Py_tp_new, Py_TLVector_new},
+    {Py_sq_length, Py_TLVector_sq_length},
     {Py_sq_item, Py_TLVector_sq_item},
     {Py_sq_ass_item, Py_TLVector_sq_setitem},
     {Py_tp_repr, Py_TLVector_repr},

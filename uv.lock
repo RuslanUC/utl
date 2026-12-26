@@ -174,7 +174,7 @@ wheels = [
 [[package]]
 name = "utl"
 version = "0.1.0b1"
-source = { editable = "." }
+source = { virtual = "." }
 default-groups = "all"
 
 [package.dev-dependencies]

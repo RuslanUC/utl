@@ -37,6 +37,7 @@ dev = [
 ]
 
 [tool.uv]
+package = false
 default-groups = "all"
 
 [build-system]

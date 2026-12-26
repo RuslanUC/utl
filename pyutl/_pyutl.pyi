@@ -1,5 +1,5 @@
 from io import BytesIO
-from typing import Literal, Any, SupportsIndex, overload, NoReturn, ClassVar
+from typing import Literal, Any, SupportsIndex, overload, NoReturn, ClassVar, _T
 from collections.abc import MutableSequence
 
 
@@ -28,7 +28,11 @@ class TLVector(MutableSequence[Any]):
 
     def __delitem__(self, index: SupportsIndex | slice, /) -> None: ...
 
+    def __len__(self) -> int: ...
+
     def append(self, item: object) -> None: ...
+
+    # def insert(self, index: int, value: object, /) -> None: ...
 
 
 class TLType:
