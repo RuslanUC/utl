@@ -210,6 +210,7 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
         goto failed;
     }
     bytesio_type = PyObject_GetAttrString(io, "BytesIO");
+    Py_CLEAR(io);
     if(!bytesio_type) {
         goto failed;
     }
