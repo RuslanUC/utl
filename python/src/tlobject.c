@@ -1024,7 +1024,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
     const size_t ns_size = def->namespace_.size ? def->namespace_.size + 1 : 0;
     
     const size_t alloc_size = 7 + ns_size + def->name.size;
-    const utl_StringView name_view = utl_StringPool_alloc(alloc_size + 1);
+    const utl_StringView name_view = utl_StringPool_alloc(alloc_size);
     memcpy(name_view.data, "_pyutl.", 7);
     if(def->namespace_.size) {
         memcpy(name_view.data + 7, def->namespace_.data, def->namespace_.size);

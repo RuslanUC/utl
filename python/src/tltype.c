@@ -27,7 +27,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
         return (PyObject*)state->defs_cache[cached_def_idx].value->python_cls;
 
     const size_t alloc_size = 7 + type_def->name.size;
-    utl_StringView name_view = utl_StringPool_alloc(alloc_size + 1);
+    utl_StringView name_view = utl_StringPool_alloc(alloc_size);
     memcpy(name_view.data, "_pyutl.", 7);
     memcpy(name_view.data + 7, type_def->name.data, type_def->name.size);
 
