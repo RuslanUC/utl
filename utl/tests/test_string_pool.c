@@ -26,11 +26,15 @@ void test_realloc_same_size_type() {
     TEST_ASSERT_EQUAL(10, string.size);
     memcpy(string.data, "0123456789", 10);
 
+#if UTL_USE_STRING_POOL
     char* old_ptr = string.data;
+#endif
 
     string = utl_StringPool_realloc(string, 100);
     TEST_ASSERT_EQUAL(100, string.size);
+#if UTL_USE_STRING_POOL
     TEST_ASSERT_EQUAL(old_ptr, string.data);
+#endif
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
     utl_StringPool_free(string);
@@ -58,11 +62,15 @@ void test_realloc_same_size_type_big() {
     TEST_ASSERT_EQUAL(100000, string.size);
     memcpy(string.data, "0123456789", 10);
 
+#if UTL_USE_STRING_POOL
     char* old_ptr = string.data;
+#endif
 
     string = utl_StringPool_realloc(string, UTL_MAX_STRING_LENGTH - 1);
     TEST_ASSERT_EQUAL(UTL_MAX_STRING_LENGTH - 1, string.size);
+#if UTL_USE_STRING_POOL
     TEST_ASSERT_EQUAL(old_ptr, string.data);
+#endif
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
     utl_StringPool_free(string);
