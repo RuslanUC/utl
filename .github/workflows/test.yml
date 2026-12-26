@@ -30,17 +30,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --only-group test
 
-      - name: what
-        run: |
-          uv python find
-          uv run python -c 'import sys; print(sys.executable)'
-
       - name: Configure CMake
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
           -DPython3_ROOT_DIR=".venv"
-          -DPython3_EXECUTABLE:FILEPATH="$(uv run python -c 'import sys; print(sys.executable)')"
+          -DPython3_EXECUTABLE="$(uv run python -c 'import sys; print(sys.executable)')"
 
       - name: Build
         run: cmake --build build -j
