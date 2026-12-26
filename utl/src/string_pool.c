@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "string_view.h"
+#include "constants.h"
 
 #define UTL_STRING_POOL_STRUCT_NONDATA_SIZE (sizeof(size_t) + sizeof(void*) + sizeof(void*))
 #define UTL_STRING_POOL_OBJECTS_PER_PAGE 8
@@ -14,7 +15,7 @@
 
 #define UTL_STRING_POOL_MEDIUM_SIZE (64 * 1024)
 
-#define UTL_STRING_POOL_BIG_SIZE (2 * 1024 * 1024)
+#define UTL_STRING_POOL_BIG_SIZE (UTL_MAX_STRING_LENGTH + 1)
 
 #define UTL_STRING_POOL_STRUCTS(NAME, DATA_SIZE) struct utl_StringPoolPage##NAME; \
     typedef struct utl_StringPoolObject##NAME { \
@@ -70,6 +71,13 @@ static inline void utl_StringPool_maybe_alloc_new_page(utl_StringPoolPageBase** 
 }
 
 utl_StringView utl_StringPool_alloc(size_t size) {
+    if (size > UTL_MAX_STRING_LENGTH) {
+        return (utl_StringView){
+            .size = 0,
+            .data = NULL,
+        };
+    }
+
     ++size; // Because we need to add extra \0 to the end of string
 
     utl_StringPoolObjectBase* string = NULL;
@@ -152,9 +160,15 @@ utl_StringView utl_StringPool_realloc(utl_StringView string, size_t size) {
         return utl_StringPool_alloc(size);
     }
 
+    if(size > UTL_MAX_STRING_LENGTH) {
+        return string;
+    }
+
     const utl_StringPoolObjectBase* obj = (utl_StringPoolObjectBase*)string.data - 1;
     if(size + 1 > obj->page->max_size) {
         utl_StringView new_string = utl_StringPool_alloc(size);
+        if(new_string.data == NULL)
+            return string;
         memcpy(new_string.data, string.data, string.size);
         utl_StringPool_free(string);
         return new_string;
