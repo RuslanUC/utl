@@ -1,0 +1,46 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  run_tests:
+    name: Run tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        os: ["ubuntu-latest"]
+        python-version: ["3.13", "3.14", "3.15"]
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v6
+
+      - name: Install uv and set the Python version
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          restore-cache: true
+          save-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups --all-extras --dev
+
+      - name: Configure CMake
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DPython3_EXECUTABLE="$( uv python find )"
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Run C tests
+        working-directory: build/utl
+        run: ctest --output-on-failure
+
+      - name: Run Python tests
+        run: uv run pytest
