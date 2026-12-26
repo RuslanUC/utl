@@ -100,8 +100,7 @@ bool utl_Message_equals(const utl_Message* a, const utl_Message* b) {
             case INT256:
             case DOUBLE:
             case FULL_BOOL: {
-                const size_t next_offset = (i == (a->message_def->fields_num - 1)) ? a->message_def->size : a->message_def->fields[i + 1].offset;
-                const size_t item_size = next_offset - field.offset;
+                const size_t item_size = UTL_SIZES[field.type];
                 const void* value_a = a->data + field.offset;
                 const void* value_b = b->data + field.offset;
 
@@ -181,11 +180,9 @@ void utl_Message_setDouble(const utl_Message* message, const utl_FieldDef* field
 }
 
 void utl_Message_setBool(const utl_Message* message, const utl_FieldDef* field, const bool value) {
-    static const uint32_t full_bools[2] = {BOOL_FALSE_CONSTR, BOOL_TRUE_CONSTR};
-
     if(field->type == FULL_BOOL) {
         utl_Message_setFlag(message, field);
-        *(uint32_t*)(message->data + field->offset) = full_bools[value != 0];
+        *(uint32_t*)(message->data + field->offset) = utl_Bool_toFullBool(value);
     } else if (field->type == BIT_BOOL) {
         if(value)
             utl_Message_setFlag(message, field);
@@ -304,10 +301,7 @@ double utl_Message_getDouble(const utl_Message* message, const utl_FieldDef* fie
 
 bool utl_Message_getBool(const utl_Message* message, const utl_FieldDef* field) {
     if(field->type == FULL_BOOL) {
-        const uint32_t value = *(uint32_t*)(message->data + field->offset);
-        // True =  0x997275b5; lower byte is 0b10110101 -> lower two bits are 01 -> &0b10 mask = 00
-        // False = 0xbc799737; lower byte is 0b00110111 -> lower two bits are 11 -> &0b10 mask = 10
-        return (value & 0b10) == 0;
+        return utl_Bool_fromFullBool(*(uint32_t*)(message->data + field->offset));
     }
     if (field->type == BIT_BOOL) {
         return utl_Message_hasField(message, field);
