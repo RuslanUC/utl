@@ -482,15 +482,13 @@ static PyObject* Py_TLVector_sq_item(const Py_TLVector* self, const ssize_t inde
         return NULL;
     }
 
-    int32_t index = (int32_t)index_ssize;
+    const int32_t index = (int32_t)index_ssize;
     const int32_t vector_size = self->readonly ? utl_RoVector_size(self->ro_vector) : utl_Vector_size(self->vector);
-    if((index >= 0 && index >= vector_size) || (index < 0 && index < -vector_size)) {
-        PyErr_SetString(PyExc_IndexError, "list index out of range");
+    if(index < 0 || index >= vector_size) {
+        PyErr_SetString(PyExc_IndexError, "vector index out of range");
         return NULL;
     }
 
-    if(index < 0)
-        index = vector_size + index;
     return Py_TLVector_getitem(self, index);
 }
 
@@ -531,15 +529,12 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
         return -1;
     }
 
-    int32_t index = (int32_t)index_ssize;
+    const int32_t index = (int32_t)index_ssize;
     const int32_t vector_size = utl_Vector_size(self->vector);
-    if((index >= 0 && index >= vector_size) || (index < 0 && index < -vector_size)) {
+    if(index < 0 || index >= vector_size) {
         PyErr_SetString(PyExc_IndexError, "list index out of range");
         return -1;
     }
-
-    if(index < 0)
-        index = vector_size + index;
 
     const bool is_bool = utl_tlvector_internal_is_bool(self);
 

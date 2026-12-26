@@ -741,3 +741,55 @@ def test_bool_vector_append_grows_out_refs() -> None:
     assert len(obj2.v) == 300
     del obj2
     gc.collect()
+
+
+def test_vector_index_bounds() -> None:
+    cls = pyutl.parse_tl("testVector#00000003 values:Vector<int> = TestVector;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(values=[1, 2, 3])
+    vec = obj.values
+
+    assert vec[0] == 1
+    assert vec[2] == 3
+    assert vec[-1] == 3
+    assert vec[-3] == 1
+
+    for index in (3, 4):
+        with pytest.raises(IndexError):
+            vec[index]
+
+    for index in (-4, -5):
+        with pytest.raises(IndexError):
+            vec[index]
+
+    vec[-1] = 30
+    assert list(vec) == [1, 2, 30]
+    with pytest.raises(IndexError):
+        vec[-4] = 0
+    with pytest.raises(IndexError):
+        vec[3] = 0
+    assert list(vec) == [1, 2, 30]
+
+    del vec[-1]
+    assert list(vec) == [1, 2]
+    with pytest.raises(IndexError):
+        del vec[-3]
+    with pytest.raises(IndexError):
+        del vec[2]
+    assert list(vec) == [1, 2]
+
+    empty = cls(values=[]).values
+    with pytest.raises(IndexError):
+        empty[-1]
+    with pytest.raises(IndexError):
+        empty[0]
+
+    ro = pyutl.TLObject.read_bytes(cls(values=[1, 2, 3]).write(), read_only=True)
+    assert ro is not None
+    ro_vec = ro.values
+    assert ro_vec[-1] == 3
+    assert ro_vec[-3] == 1
+    for index in (-4, 3):
+        with pytest.raises(IndexError):
+            ro_vec[index]
