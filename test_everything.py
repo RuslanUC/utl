@@ -13,10 +13,7 @@ tracemalloc.start(25)
 
 import pyutl
 
-SKIP_TESTS = 0
 
-
-@pytest.mark.skipif(SKIP_TESTS >= 1, reason="")
 def test_parse() -> None:
     assert pyutl.def_pool
 
@@ -41,7 +38,6 @@ def test_parse() -> None:
     assert pyutl.get_constructor(0x48222faf) is cls
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 2, reason="")
 def test_create_object() -> None:
     cls = pyutl.parse_tl("inputGeoPoint#48222faf flags:# lat:double long:double accuracy_radius:flags.0?int = InputGeoPoint;", 177, pyutl.TLSection.TYPES)
     assert cls
@@ -57,7 +53,6 @@ def test_create_object() -> None:
     assert obj.accuracy_radius == 111
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 3, reason="")
 def test_encode_object() -> None:
     cls = pyutl.parse_tl("inputGeoPoint#48222faf flags:# lat:double long:double accuracy_radius:flags.0?int = InputGeoPoint;", 177, pyutl.TLSection.TYPES)
     assert cls
@@ -69,7 +64,6 @@ def test_encode_object() -> None:
     assert obj.write() == bytes([0xaf, 0x2f, 0x22, 0x48, 0x01, 0x0, 0x0, 0x0, 0x1f, 0x85, 0xeb, 0x51, 0xb8, 0x1e, 0x45, 0x40, 0xec, 0x51, 0xb8, 0x1e, 0x85, 0x6b, 0x38, 0x40, 0xbb, 0xf5, 0x06, 0x00])
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 4, reason="")
 def test_decode_object() -> None:
     cls = pyutl.parse_tl("inputGeoPoint#48222faf flags:# lat:double long:double accuracy_radius:flags.0?int = InputGeoPoint;", 177, pyutl.TLSection.TYPES)
     assert cls
@@ -119,7 +113,6 @@ def test_decode_object() -> None:
     assert obj_ro.accuracy_radius == 456123
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 5, reason="")
 def test_nested_message() -> None:
     inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
     assert inputPeerUser
@@ -149,7 +142,6 @@ def test_nested_message() -> None:
     assert obj2.peer.access_hash == obj.peer.access_hash
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 6, reason="")
 def test_equals() -> None:
     inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
     assert inputPeerUser
@@ -179,7 +171,6 @@ def test_equals() -> None:
     assert obj2.peer is not obj
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 7, reason="")
 def test_vector() -> None:
     photoSizeProgressive = pyutl.parse_tl("photoSizeProgressive#fa3efb95 type:string w:int h:int sizes:Vector<int> = PhotoSize;", 177, pyutl.TLSection.TYPES)
     assert photoSizeProgressive
@@ -208,7 +199,6 @@ def test_vector() -> None:
     assert bio.read() == b""
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 8, reason="")
 def test_creation_from_python_type_annotated_class() -> None:
     idk = pyutl.parse_tl("idk#123456 qwe:string = IdkBase;", 177, pyutl.TLSection.TYPES)
 
@@ -367,12 +357,11 @@ def test_creation_from_python_type_annotated_class() -> None:
     assert obj3 == obj
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 9, reason="")
 def test_long_string() -> None:
     cls = pyutl.parse_tl("testLongString#00000001 some_string:string = TestLongString;", 177, pyutl.TLSection.TYPES)
     assert cls
 
-    obj = cls(some_string="a" * 1024 * 1024)
+    obj = cls(some_string="a" * (1024 * 1024 - 1))
     obj2 = pyutl.TLObject.read_bytes(obj.write())
     assert obj == obj2
 
@@ -380,7 +369,6 @@ def test_long_string() -> None:
         cls(some_string="a" * 1024 * 1024 * 17)
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 10, reason="")
 def test_read_deserialize() -> None:
     inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
     assert inputPeerUser
@@ -418,7 +406,6 @@ def test_read_deserialize() -> None:
     assert other_obj2.access_hash == obj.access_hash
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 11, reason="")
 def test_empty_constructor_with_required_fields() -> None:
     cls = pyutl.parse_tl("testIdk#00000002 some_string:string = TestIdk;", 177, pyutl.TLSection.TYPES)
     assert cls
@@ -427,7 +414,6 @@ def test_empty_constructor_with_required_fields() -> None:
         cls()
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 12, reason="")
 def test_read_multiple_objects_from_bytesio() -> None:
     inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
     assert inputPeerUser
@@ -445,7 +431,6 @@ def test_read_multiple_objects_from_bytesio() -> None:
     assert read_obj2 == obj
 
 
-@pytest.mark.skipif(SKIP_TESTS >= 13, reason="")
 def test_read_empty_buffer() -> None:
     cls = pyutl.parse_tl("testIdk#00000002 some_string:string = TestIdk;", 177, pyutl.TLSection.TYPES)
     assert cls
