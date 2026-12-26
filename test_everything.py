@@ -477,3 +477,14 @@ def test_readonly_vector_element_access() -> None:
     assert inner[2] == 3
     assert ro_nested.xs[1][0] == 4
     assert ro_nested.xs[0] is inner
+
+
+def test_vector_negative_length() -> None:
+    cls = pyutl.parse_tl("testVector#00000003 values:Vector<int> = TestVector;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    with pytest.raises(ValueError):
+        cls.deserialize_bytes(b'\x15\xc4\xb5\x1c\xff\xff\xff\xff')
+
+    with pytest.raises(ValueError):
+        cls.deserialize_bytes(b'\x15\xc4\xb5\x1c\x02\x00\x00\x00\x01\x00\x00\x00')

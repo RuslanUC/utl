@@ -22,10 +22,7 @@ uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, const int32_t n) {
 static bool check_not_eof(const utl_DecodeBuf* buf, utl_Status* status, const int32_t need_bytes) {
     if(buf->size - buf->pos >= need_bytes)
         return true;
-    if(status) {
-        status->ok = false;
-        strncpy(status->message, "Unexpected EOF", UTL_STATUS_MAX_MESSAGE_SIZE);
-    }
+    utl_Status_set_error(status, "Unexpected EOF");
     return false;
 }
 
@@ -112,6 +109,50 @@ utl_StringView utl_decode_bytes(utl_DecodeBuf* buffer, utl_Status* status) {
     return result;
 }
 
+static size_t min_vector_element_size(const utl_MessageDefVector* vector_def) {
+    switch(vector_def->type) {
+        case FLAGS:
+        case INT32:
+        case FULL_BOOL:
+        case BYTES:
+        case STRING:
+        case TLOBJECT:
+            return 4;
+        case INT64:
+        case DOUBLE:
+            return 8;
+        case INT128:
+            return 16;
+        case INT256:
+            return 32;
+        case VECTOR:
+            return 8;
+        case BIT_BOOL:
+        case STATIC_FIELDS_END:
+        case ALL_FIELDS_END:
+            return 0;
+    }
+    return 0;
+}
+
+static bool check_vector_size(const int32_t size, const utl_MessageDefVector* vector_def, const utl_DecodeBuf* buf, utl_Status* status) {
+    const char* error = NULL;
+    if(size < 0) {
+        error = "Invalid vector size";
+    } else {
+        const size_t min_size = min_vector_element_size(vector_def);
+        const int32_t remaining = buf->size - buf->pos;
+        if(min_size != 0 && remaining >= 0 && (size_t)size > (size_t)remaining / min_size)
+            error = "Unexpected end of buffer";
+    }
+
+    if(error == NULL)
+        return true;
+
+    utl_Status_set_error(status, error);
+    return false;
+}
+
 static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const utl_MessageDefVector* field, utl_DecodeBuf* buf, const int32_t size, utl_Status* status) {
     if(field->type < STATIC_FIELDS_END) {
         if(!check_not_eof(buf, status, size * vector->message_def->element_size))
@@ -119,13 +160,11 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
 
         const uint8_t* src = utl_DecodeBuf_read(buf, size * field->element_size);
         if(src == NULL) {
-            if(status) {
-                status->ok = false;
-                strncpy(status->message, "Unexpected end of buffer", UTL_STATUS_MAX_MESSAGE_SIZE);
-            }
+            utl_Status_set_error(status, "Unexpected end of buffer");
             return 0;
         }
-        memcpy(vector->data, src, size * field->element_size);
+        if (size > 0)
+            memcpy(vector->data, src, size * field->element_size);
         vector->size = size;
         return true;
     }
@@ -185,20 +224,14 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
                 const uint32_t tl_id = utl_decode_uint32(buf);
                 utl_MessageDef* new_def = utl_DefPool_getMessage(def_pool, tl_id);
                 if (!new_def) {
-                    if(status) {
-                        status->ok = false;
-                        strncpy(status->message, "Unknown object id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                    }
+                    utl_Status_set_error(status, "Unknown object id");
                     return false;
                 }
 
 #if UTL_STRICT_TYPES
                 const utl_TypeDef* type = field->sub.type_def;
                 if (type && new_def->type != type) {
-                    if(status) {
-                        status->ok = false;
-                        strncpy(status->message, "Invalid object id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                    }
+                    utl_Status_set_error(status, "Invalid object id");
                     return false;
                 }
 #endif
@@ -216,13 +249,12 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
             }
             case VECTOR: {
                 if (utl_decode_uint32(buf) != VECTOR_CONSTR) {
-                    if(status) {
-                        status->ok = false;
-                        strncpy(status->message, "Expected vector id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                    }
+                    utl_Status_set_error(status, "Expected vector id");
                     return false;
                 }
                 const int32_t new_size = utl_decode_int32(buf);
+                if(!check_vector_size(new_size, field->sub.vector_def, buf, status))
+                    return false;
                 utl_Vector* new_vector = utl_Vector_new(field->sub.vector_def, new_size);
                 if(!utl_decode_vector(new_vector, def_pool, field->sub.vector_def, buf, new_size, status))
                     return false;
@@ -240,10 +272,7 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
         }
 
         /*if(value == NULL) {
-            if(status) {
-                status->ok = false;
-                strncpy(status->message, "Expected vector value", UTL_STATUS_MAX_MESSAGE_SIZE);
-            }
+            utl_Status_set_error(status, "Expected vector value");
             return false;
         }*/
     }
@@ -328,20 +357,14 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
             const uint32_t tl_id = utl_decode_uint32(buf);
             utl_MessageDef* new_def = utl_DefPool_getMessage(def_pool, tl_id);
             if (!new_def) {
-                if(status) {
-                    status->ok = false;
-                    strncpy(status->message, "Unknown object id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                }
+                utl_Status_set_error(status, "Unknown object id");
                 return false;
             }
 
 #if UTL_STRICT_TYPES
             const utl_TypeDef* type = field->sub.type_def;
             if (type && new_def->type != type) {
-                if(status) {
-                    status->ok = false;
-                    strncpy(status->message, "Invalid object id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                }
+                utl_Status_set_error(status, "Invalid object id");
                 return false;
             }
 #endif
@@ -359,13 +382,12 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
         }
         case VECTOR: {
             if(utl_decode_uint32(buf) != VECTOR_CONSTR) {
-                if(status) {
-                    status->ok = false;
-                    strncpy(status->message, "Expected vector id", UTL_STATUS_MAX_MESSAGE_SIZE);
-                }
+                utl_Status_set_error(status, "Expected vector id");
                 return false;
             }
             const int32_t size = utl_decode_int32(buf);
+            if(!check_vector_size(size, field->sub.vector_def, buf, status))
+                return false;
             utl_Vector* vector = utl_Vector_new(field->sub.vector_def, size);
             utl_Message_setVector(message, field, vector);
             if(!utl_decode_vector(vector, def_pool, field->sub.vector_def, buf, size, status))
@@ -400,10 +422,7 @@ int32_t utl_decode(utl_Message* out_message, utl_DefPool* def_pool, uint8_t* buf
     if(def.fully_static) {
         const uint8_t* src = utl_DecodeBuf_read(&buffer, (int32_t)def.size);
         if(src == NULL) {
-            if(status) {
-                status->ok = false;
-                strncpy(status->message, "Unexpected end of buffer", UTL_STATUS_MAX_MESSAGE_SIZE);
-            }
+            utl_Status_set_error(status, "Unexpected end of buffer");
             return 0;
         }
         memcpy(out_message->data, src, def.size);
