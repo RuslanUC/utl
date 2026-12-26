@@ -18,7 +18,7 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
         case INT64: {
             const int64_t value = utl_Message_getInt64(self->message, field);
             _UTL_LOG("Get int64 field %d (%.*s) of object %p: %ld", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyLong_FromLong(value);
+            return PyLong_FromLongLong(value);
         }
         case INT128: {
             const utl_Int128 bytes = utl_Message_getInt128(self->message, field);
@@ -35,7 +35,7 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
         case DOUBLE: {
             const double value = utl_Message_getDouble(self->message, field);
             _UTL_LOG("Get double field %d (%.*s) of object %p: %f", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyFloat_FromDouble(utl_Message_getDouble(self->message, field));
+            return PyFloat_FromDouble(value);
         }
         case FULL_BOOL:
         case BIT_BOOL: {
@@ -108,7 +108,7 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
         case INT64: {
             const int64_t value = utl_RoMessage_getInt64(self->ro_message, field);
             _UTL_LOG("Get int64 field %d (%.*s) of object %p: %ld", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyLong_FromLong(value);
+            return PyLong_FromLongLong(value);
         }
         case INT128: {
             const utl_Int128 bytes = utl_RoMessage_getInt128(self->ro_message, field);
@@ -437,7 +437,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
         }
 
         case STATIC_FIELDS_END:
-        case ALL_FIELDS_END: return NULL;
+        case ALL_FIELDS_END: return false;
     }
 
     if(item == Py_True || item == Py_False)
