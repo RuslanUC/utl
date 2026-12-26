@@ -5,6 +5,7 @@
 #include "decoder.h"
 #include "constants.h"
 #include "py_def_pool.h"
+#include "string_pool.h"
 
 
 static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldDef* field) {
@@ -1018,19 +1019,18 @@ PyType_Spec pyutl_TLObjectType_spec = {
 };
 
 PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
-    const utl_MessageDef def = *message_def;
+    const utl_MessageDef* def = message_def;
 
-    const size_t ns_size = def.namespace_.size ? def.namespace_.size + 1 : 0;
+    const size_t ns_size = def->namespace_.size ? def->namespace_.size + 1 : 0;
     
-    const size_t alloc_size = 7 + ns_size + def.name.size;
-    char* name = malloc(alloc_size + 1);
-    name[alloc_size] = '\0';
-    memcpy(name, "_pyutl.", 7);
-    if(def.namespace_.size) {
-        memcpy(name + 7, def.namespace_.data, def.namespace_.size);
-        name[7 + def.namespace_.size] = '.';
+    const size_t alloc_size = 7 + ns_size + def->name.size;
+    const utl_StringView name_view = utl_StringPool_alloc(alloc_size + 1);
+    memcpy(name_view.data, "_pyutl.", 7);
+    if(def->namespace_.size) {
+        memcpy(name_view.data + 7, def->namespace_.data, def->namespace_.size);
+        name_view.data[7 + def->namespace_.size] = '.';
     }
-    memcpy(name + 7 + ns_size, def.name.data, def.name.size);
+    memcpy(name_view.data + 7 + ns_size, def->name.data, def->name.size);
 
     PyType_Slot slots[] = {
         {Py_tp_base, tlobject_type},
@@ -1039,7 +1039,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
     };
 
     PyType_Spec spec = {
-        name,
+        name_view.data,
         0,
         0,
         Py_TPFLAGS_DEFAULT,
@@ -1047,7 +1047,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
     };
 
     PyObject* new_type = PyType_FromSpec(&spec);
-    free(name);
+    utl_StringPool_free(name_view);
     if(!new_type) {
         return 0;
     }
@@ -1058,9 +1058,9 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
     }
 
     if (PyObject_SetAttrString(new_type, "__message_def__", msgdef_capsule) < 0 ||
-        PyObject_SetAttrString(new_type, "__tl_id__", PyLong_FromUnsignedLong(def.id)) < 0 ||
-        PyObject_SetAttrString(new_type, "__layer__", PyLong_FromUnsignedLong(def.layer)) < 0 ||
-        PyObject_SetAttrString(new_type, "__section__", PyLong_FromUnsignedLong(def.section)) < 0 ||
+        PyObject_SetAttrString(new_type, "__tl_id__", PyLong_FromUnsignedLong(def->id)) < 0 ||
+        PyObject_SetAttrString(new_type, "__layer__", PyLong_FromUnsignedLong(def->layer)) < 0 ||
+        PyObject_SetAttrString(new_type, "__section__", PyLong_FromUnsignedLong(def->section)) < 0 ||
         PyObject_SetAttrString(new_type, "__tl__", Py_None) < 0) {
         goto failed;
     }
