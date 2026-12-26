@@ -33,6 +33,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
+          -DPython3_ROOT_DIR=${{ steps.setup-uv.outputs.venv }}
           -DPython3_EXECUTABLE="$( uv python find )"
 
       - name: Build
