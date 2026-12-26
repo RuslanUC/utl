@@ -20,9 +20,11 @@ target_compile_definitions(pyutl PUBLIC PY_SSIZE_T_CLEAN)
 target_compile_options(pyutl PRIVATE -Wall -Wextra)
 set_target_properties(pyutl PROPERTIES PREFIX "")
 set_target_properties(pyutl PROPERTIES OUTPUT_NAME "_pyutl.${Python3_SOABI}")
-if (NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+if (NOT SKBUILD AND NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
     set_target_properties(pyutl PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../pyutl")
 endif ()
+
+install(TARGETS pyutl LIBRARY DESTINATION pyutl RUNTIME DESTINATION pyutl)
 
 if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
     target_compile_options(pyutl PUBLIC -O0)

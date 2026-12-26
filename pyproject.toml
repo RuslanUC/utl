@@ -40,28 +40,20 @@ dev = [
 [tool.uv]
 default-groups = "all"
 
-[tool.uv.build-backend]
-module-name = ["pyutl"]
-module-root = ""
-source-include = [
-    "CMakeLists.txt",
-    "ext/arena-allocator/CMakeLists.txt/**",
-    "ext/arena-allocator/src/*.c",
-    "ext/arena-allocator/include/*.h",
-    "utl/CMakeLists.txt",
-    "utl/src/*.c",
-    "utl/include/*.h",
-    "python/CMakeLists.txt",
-    "python/src/*.c",
-    "python/include/*.h",
-]
-
 [build-system]
-requires = ["uv_build>=0.12,<0.14"]
-build-backend = "uv_build"
+requires = ["scikit-build-core>=0.10", "cmake>=3.28"]
+build-backend = "scikit_build_core.build"
+
+[tool.scikit-build]
+cmake.version = ">=3.28"
+wheel.packages = ["pyutl"]
+
+[tool.scikit-build.cmake.define]
+UTL_BUILD_TESTS = "OFF"
 
 [tool.cibuildwheel]
 build = "{cp310,cp311,cp312,cp313,pp310}-{many,musl}linux_{x86_64,i686,aarch64,armv7l}"
+test-command = "python -c \"import pyutl._pyutl as m; assert m.__file__.endswith(('.so', '.pyd')), m.__file__\""
 
 [tool.cibuildwheel.linux]
 archs = ["auto", "aarch64"]
