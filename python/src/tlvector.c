@@ -71,7 +71,7 @@ static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int3
                 return vector->userdata;
             }
 
-            PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
+            PyObject* result_obj = Py_TYPE(self)->tp_alloc(Py_TYPE(self), 0);
             Py_TLVector_init_message((Py_TLVector*)result_obj, vector);
 
             return result_obj;
@@ -149,7 +149,7 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
                 return vector->userdata;
             }
 
-            PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
+            PyObject* result_obj = Py_TYPE(self)->tp_alloc(Py_TYPE(self), 0);
             Py_TLVector_init_message_ro((Py_TLVector*)result_obj, vector);
             PyObject* bytes = self->out_refs[self->ro_vector->elements_count];
 
@@ -193,7 +193,7 @@ static PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t inde
     Py_RETURN_NONE;
 }
 
-bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t index) {
+bool Py_TLVector_item_set(PyTypeObject* cls, utl_Vector* vector, PyObject* item, const int32_t index) {
     switch (vector->message_def->type) {
         case FLAGS:
         case INT32: {
@@ -300,7 +300,8 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             return true;
         }
         case TLOBJECT: {
-            if(!PyObject_TypeCheck(item, tlobject_type)) {
+            const pyutl_ModuleState* state = PyType_GetModuleState(cls);
+            if(!PyObject_TypeCheck(item, state->tlobject_type)) {
                 PyErr_Format(PyExc_TypeError, "expected object of type \"TLObject\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
@@ -343,7 +344,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             utl_Vector* new_vector = utl_Vector_new(vector->message_def->sub.vector_def, len);
 
             for(int32_t i = 0; i < len; i++) {
-                if(!Py_TLVector_item_set(new_vector, PyList_GetItem(item, i), -1)) {
+                if(!Py_TLVector_item_set(cls, new_vector, PyList_GetItem(item, i), -1)) {
                     pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)new_vector, false);
                     return false;
                 }
@@ -543,7 +544,7 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
         return 0;
     }
 
-    if(!Py_TLVector_item_set(self->vector, value, index)) {
+    if(!Py_TLVector_item_set(Py_TYPE(self), self->vector, value, index)) {
         return -1;
     }
 
@@ -598,7 +599,7 @@ static PyObject* Py_TLVector_compare(const Py_TLVector* self, PyObject* other_, 
         return Py_NotImplemented;
     }
 
-    if(!PyObject_TypeCheck(other_, tlvector_type)) {
+    if(!PyObject_TypeCheck(other_, Py_TYPE(self))) {
         return Py_False;
     }
 
@@ -633,7 +634,7 @@ static PyObject* Py_TLVector_append(Py_TLVector* self, PyObject* args) {
         return NULL;
     }
 
-    if(!Py_TLVector_item_set(self->vector, obj, -1)) {
+    if(!Py_TLVector_item_set(Py_TYPE(self), self->vector, obj, -1)) {
         return NULL;
     }
 

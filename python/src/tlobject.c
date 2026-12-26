@@ -84,7 +84,8 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
                 return vector->userdata;
             }
 
-            PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
+            const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
+            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
             Py_TLVector_init_message((Py_TLVector*)result_obj, vector);
 
             _UTL_LOG("Get vector field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, vector);
@@ -179,7 +180,8 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
                 return vector->userdata;
             }
 
-            PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
+            const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
+            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
             Py_TLVector_init_message_ro((Py_TLVector*)result_obj, vector);
 
             PyObject* bytes = self->out_refs[self->ro_message->message_def->fields_num];
@@ -346,7 +348,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             break;
         }
         case TLOBJECT: {
-            if(!PyObject_TypeCheck(item, tlobject_type)) {
+            const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
+            if(!PyObject_TypeCheck(item, state->tlobject_type)) {
                 PyErr_Format(PyExc_TypeError, "expected object of type \"TLObject\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
@@ -382,17 +385,18 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             }
 
             utl_MessageDefVector* def = field->sub.vector_def;
+            const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
 
             const int32_t len = (int32_t)len_ssize;
             utl_Vector* vector = utl_Vector_new(def, len);
             for(ssize_t i = 0; i < len; i++) {
-                if(!Py_TLVector_item_set(vector, PyList_GetItem(item, i), -1)) {
+                if(!Py_TLVector_item_set(state->tlvector_type, vector, PyList_GetItem(item, i), -1)) {
                     pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)vector, false);
                     return false;
                 }
             }
 
-            PyObject* result_obj = tlvector_type->tp_alloc(tlvector_type, 0);
+            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
             Py_TLVector* result_vec = (Py_TLVector*)result_obj;
             Py_TLVector_init_message(result_vec, vector);
 
@@ -695,7 +699,8 @@ static PyObject* Py_TLObject_compare(const Py_TLObject* self, PyObject* other_, 
         return Py_NotImplemented;
     }
 
-    if(!PyObject_TypeCheck(other_, tlobject_type)) {
+    const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
+    if(!PyObject_TypeCheck(other_, state->tlobject_type)) {
         return Py_False;
     }
 
@@ -823,11 +828,13 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
 }
 
 static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObject* args, PyObject* kwargs, const bool deserialize) {
+    const pyutl_ModuleState* state = PyType_GetModuleState(cls);
+
     PyObject* bio;
     int read_only = false;
 
     static char *kwlist[] = {"buf", "read_only", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O!|p", kwlist, bytesio_type, &bio, &read_only)) {
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O!|p", kwlist, state->bytesio_type, &bio, &read_only)) {
         return NULL;
     }
 
@@ -932,7 +939,7 @@ static PyObject* Py_TLObject_write(const Py_TLObject* self, PyObject* Py_UNUSED(
     PyObject* result;
 
     if(self->readonly) {
-        result = PyBytes_FromStringAndSize(NULL, self->ro_message->size + 4);
+        result = PyBytes_FromStringAndSize(NULL, (ssize_t)self->ro_message->size + 4);
         char* result_buf = PyBytes_AsString(result);
         memcpy(result_buf, &self->ro_message->message_def->id, 4);
         memcpy(result_buf + 4, self->ro_message->data, self->ro_message->size);
@@ -977,6 +984,7 @@ PyType_Spec pyutl_TLObjectType_spec = {
 };
 
 PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* module) {
+    const pyutl_ModuleState* state = PyModule_GetState(module);
     const utl_MessageDef* def = message_def;
 
     const size_t ns_size = def->namespace_.size ? def->namespace_.size + 1 : 0;
@@ -991,7 +999,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* mo
     memcpy(name_view.data + 7 + ns_size, def->name.data, def->name.size);
 
     PyType_Slot slots[] = {
-        {Py_tp_base, tlobject_type},
+        {Py_tp_base, state->tlobject_type},
         {Py_tp_new, Py_TLObject_new},
         {0, NULL}
     };

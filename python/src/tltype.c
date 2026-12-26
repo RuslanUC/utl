@@ -34,7 +34,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def, PyObject* module) {
     memcpy(name_view.data + 7, type_def->name.data, type_def->name.size);
 
     PyType_Slot slots[] = {
-        {Py_tp_base, tltype_type},
+        {Py_tp_base, state->tltype_type},
         {0, NULL}
     };
 

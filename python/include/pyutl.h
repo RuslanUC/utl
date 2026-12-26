@@ -25,15 +25,14 @@ typedef struct pyutl_ModuleState {
     utl_DefPool* c_def_pool;
     PyObject* py_def_pool;
     PyMessageDefPair* defs_cache;
+
+    PyTypeObject* tlobject_type;
+    PyTypeObject* tlvector_type;
+    PyTypeObject* tltype_type;
+    PyObject* bytesio_type;
 } pyutl_ModuleState;
 
 PyMODINIT_FUNC PyInit__pyutl(void);
-
-extern PyTypeObject* def_pool_type;
-extern PyTypeObject* tlobject_type;
-extern PyTypeObject* tlvector_type;
-extern PyTypeObject* tltype_type;
-extern PyObject* bytesio_type;
 
 int binary_search_str(char** arr, int arr_length, const char* key, int key_length);
 void pyutl_encodebuf_append_repr(utl_EncodeBuf* repr_buf, PyObject* value, const utl_FieldDef* field, bool is_last);

@@ -7,13 +7,6 @@
 #include "tltype.h"
 #include "stb_ds.h"
 
-// TODO: should be in module state
-PyTypeObject* def_pool_type;
-PyTypeObject* tlobject_type;
-PyTypeObject* tlvector_type;
-PyTypeObject* tltype_type;
-PyObject* bytesio_type;
-
 static pyutl_ModuleState* pyutl_ModuleState_get(PyObject* module) {
     if(!module) {
         PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
@@ -85,7 +78,7 @@ static int pyutl_module_init(PyObject* module) {
     PyObject* io = NULL;
 
     pyutl_ModuleState* state = PyModule_GetState(module);
-    bytesio_type = NULL;
+    state->bytesio_type = NULL;
 
     pyutl_DefPoolType = PyType_FromModuleAndSpec(module, &pyutl_DefPoolType_spec, NULL);
     if(!pyutl_DefPoolType) {
@@ -118,9 +111,9 @@ static int pyutl_module_init(PyObject* module) {
     if(!io) {
         goto failed;
     }
-    bytesio_type = PyObject_GetAttrString(io, "BytesIO");
+    state->bytesio_type = PyObject_GetAttrString(io, "BytesIO");
     Py_CLEAR(io);
-    if(!bytesio_type) {
+    if(!state->bytesio_type) {
         goto failed;
     }
 
@@ -140,10 +133,9 @@ static int pyutl_module_init(PyObject* module) {
     Py_XDECREF(seq);
     Py_XDECREF(seq_ret);
 
-    def_pool_type = (PyTypeObject*)pyutl_DefPoolType;
-    tlobject_type = (PyTypeObject*)pyutl_TLObjectType;
-    tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
-    tltype_type = (PyTypeObject*)pyutl_TLTypeType;
+    state->tlobject_type = (PyTypeObject*)pyutl_TLObjectType;
+    state->tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
+    state->tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
     Py_CLEAR(pyutl_TLObjectType);
     Py_CLEAR(pyutl_TLVectorType);
@@ -170,7 +162,7 @@ static int pyutl_module_init(PyObject* module) {
     return 0;
 
 failed:
-    Py_CLEAR(bytesio_type);
+    Py_CLEAR(state->bytesio_type);
     Py_XDECREF(io);
     Py_XDECREF(collections);
     Py_XDECREF(seq);
@@ -183,7 +175,7 @@ failed:
 }
 
 static void pyutl_module_free(void* module) {
-    const pyutl_ModuleState* state = PyModule_GetState(module);
+    pyutl_ModuleState* state = PyModule_GetState(module);
 
     PyMessageDefPair* cache = state->defs_cache;
     const ptrdiff_t len = hmlen(cache);
@@ -200,7 +192,7 @@ static void pyutl_module_free(void* module) {
 
     hmfree(cache);
     Py_XDECREF(state->py_def_pool);
-    Py_CLEAR(bytesio_type);
+    Py_CLEAR(state->bytesio_type);
 }
 
 static struct PyModuleDef_Slot pyutl_module_slots[] = {
