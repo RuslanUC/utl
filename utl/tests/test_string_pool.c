@@ -1,6 +1,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unity.h>
+
+#include "constants.h"
 #include "string_pool.h"
 
 void setUp() {
@@ -58,8 +60,8 @@ void test_realloc_same_size_type_big() {
 
     char* old_ptr = string.data;
 
-    string = utl_StringPool_realloc(string, 1024 * 1024 - 1);
-    TEST_ASSERT_EQUAL(1024 * 1024 - 1, string.size);
+    string = utl_StringPool_realloc(string, UTL_MAX_STRING_LENGTH - 1);
+    TEST_ASSERT_EQUAL(UTL_MAX_STRING_LENGTH - 1, string.size);
     TEST_ASSERT_EQUAL(old_ptr, string.data);
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
@@ -81,17 +83,31 @@ void test_realloc_bigger_size_type() {
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
     // Medium -> Big
-    string = utl_StringPool_realloc(string, 1024 * 1024 - 123);
-    TEST_ASSERT_EQUAL(1024 * 1024 - 123, string.size);
+    string = utl_StringPool_realloc(string, UTL_MAX_STRING_LENGTH - 123);
+    TEST_ASSERT_EQUAL(UTL_MAX_STRING_LENGTH - 123, string.size);
     TEST_ASSERT_NOT_EQUAL(old_ptr, string.data);
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
     utl_StringPool_free(string);
 }
 
-void test_alloc_bigger_than_16_mb() {
-    utl_StringView string = utl_StringPool_alloc(20 * 1024 * 1024);
+void test_alloc_bigger_than_max() {
+    utl_StringView string = utl_StringPool_alloc(20 * UTL_MAX_STRING_LENGTH);
 
+    TEST_ASSERT_EQUAL(0, string.size);
+    TEST_ASSERT_EQUAL(NULL, string.data);
+}
+
+void test_alloc_max_length_boundary() {
+    utl_StringView string = utl_StringPool_alloc(UTL_MAX_STRING_LENGTH);
+
+    TEST_ASSERT_EQUAL(UTL_MAX_STRING_LENGTH, string.size);
+    TEST_ASSERT_NOT_NULL(string.data);
+    memcpy(string.data, "0123456789", 10);
+
+    utl_StringPool_free(string);
+
+    string = utl_StringPool_alloc(UTL_MAX_STRING_LENGTH + 1);
     TEST_ASSERT_EQUAL(0, string.size);
     TEST_ASSERT_EQUAL(NULL, string.data);
 }
@@ -105,7 +121,8 @@ int main() {
     RUN_TEST(test_realloc_same_size_type_medium);
     RUN_TEST(test_realloc_same_size_type_big);
     RUN_TEST(test_realloc_bigger_size_type);
-    RUN_TEST(test_alloc_bigger_than_16_mb);
+    RUN_TEST(test_alloc_bigger_than_max);
+    RUN_TEST(test_alloc_max_length_boundary);
 
     return UNITY_END();
 }
