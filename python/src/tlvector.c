@@ -8,6 +8,10 @@
 #include "constants.h"
 #include "py_def_pool.h"
 
+static inline bool utl_tlvector_internal_is_bool(const Py_TLVector* self) {
+    return (self->readonly ? self->ro_vector->message_def->type : self->vector->message_def->type) == FULL_BOOL;
+}
+
 static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int32_t index) {
     switch (self->vector->message_def->type) {
         case FLAGS:
@@ -164,7 +168,9 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
 }
 
 static PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t index) {
-    if(self->out_refs[index] != NULL) {
+    const bool is_bool = utl_tlvector_internal_is_bool(self);
+
+    if(!is_bool && self->out_refs[index] != NULL) {
         PyObject* obj = self->out_refs[index];
         Py_INCREF(obj);
         return obj;
@@ -177,8 +183,10 @@ static PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t inde
         result_obj = Py_TLVector_getitem_regular(self, index);
 
     if(result_obj != NULL) {
-        Py_INCREF(result_obj);
-        self->out_refs[index] = result_obj;
+        if(!is_bool) {
+            Py_INCREF(result_obj);
+            self->out_refs[index] = result_obj;
+        }
         return result_obj;
     }
 
@@ -397,24 +405,28 @@ void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, const bool is
 }
 
 static void Py_TLVector_dealloc(Py_TLVector* self) {
-    const utl_FieldType def_type = self->vector_hdr->message_def->type;
     const bool is_readonly = self->readonly;
-    const int32_t fields_count = is_readonly ? self->ro_vector->elements_count : self->vector->size;
+    const bool is_bool = utl_tlvector_internal_is_bool(self);
 
-    for(int32_t i = 0; i < fields_count + is_readonly; ++i) {
-        Py_XDECREF(self->out_refs[i]);
+    if(!is_bool) {
+        const utl_FieldType def_type = self->vector_hdr->message_def->type;
+        const int32_t fields_count = is_readonly ? self->ro_vector->elements_count : self->vector->size;
 
-        if(self->out_refs[i] == NULL) {
-            if(def_type == TLOBJECT) {
-                utl_MessageHeader* hdr = is_readonly
-                                             ? (utl_MessageHeader*)utl_RoVector_getMessage(self->ro_vector, i)
-                                             : (utl_MessageHeader*)utl_Vector_getMessage(self->vector, i);
-                pyutl_internal_tlobject_free_recursive(hdr, is_readonly);
-            } else if(def_type == VECTOR) {
-                utl_VectorHeader* hdr = is_readonly
-                                             ? (utl_VectorHeader*)utl_RoVector_getVector(self->ro_vector, i)
-                                             : (utl_VectorHeader*)utl_Vector_getVector(self->vector, i);
-                pyutl_internal_tlvector_free_recursive(hdr, is_readonly);
+        for(int32_t i = 0; i < fields_count + is_readonly; ++i) {
+            Py_XDECREF(self->out_refs[i]);
+
+            if(self->out_refs[i] == NULL) {
+                if(def_type == TLOBJECT) {
+                    utl_MessageHeader* hdr = is_readonly
+                                                 ? (utl_MessageHeader*)utl_RoVector_getMessage(self->ro_vector, i)
+                                                 : (utl_MessageHeader*)utl_Vector_getMessage(self->vector, i);
+                    pyutl_internal_tlobject_free_recursive(hdr, is_readonly);
+                } else if(def_type == VECTOR) {
+                    utl_VectorHeader* hdr = is_readonly
+                                                 ? (utl_VectorHeader*)utl_RoVector_getVector(self->ro_vector, i)
+                                                 : (utl_VectorHeader*)utl_Vector_getVector(self->vector, i);
+                    pyutl_internal_tlvector_free_recursive(hdr, is_readonly);
+                }
             }
         }
     }
@@ -427,7 +439,8 @@ static void Py_TLVector_dealloc(Py_TLVector* self) {
         utl_Vector_free(self->vector);
     }
 
-    free(self->out_refs);
+    if(!is_bool)
+        free(self->out_refs);
     ((PyObject*)self)->ob_type->tp_free(self);
 }
 
@@ -438,7 +451,10 @@ void Py_TLVector_init_message(Py_TLVector* self, utl_Vector* vector) {
 
     const size_t vec_size = utl_Vector_size(vector);
     const size_t refs_capacity = (vec_size / 128 + 2) * 128;
-    self->out_refs = calloc(refs_capacity, sizeof(void*));
+    if(utl_tlvector_internal_is_bool(self))
+        self->out_refs = NULL;
+    else
+        self->out_refs = calloc(refs_capacity, sizeof(void*));
 }
 
 void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector) {
@@ -448,7 +464,10 @@ void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector) {
 
     const size_t vec_size = utl_RoVector_size(vector);
     const size_t refs_capacity = ((vec_size + 1) / 128 + 2) * 128;
-    self->out_refs = calloc(refs_capacity, sizeof(void*));
+    if(utl_tlvector_internal_is_bool(self))
+        self->out_refs = NULL;
+    else
+        self->out_refs = calloc(refs_capacity, sizeof(void*));
 }
 
 static PyObject* Py_TLVector_new(PyTypeObject* Py_UNUSED(cls), PyObject* Py_UNUSED(args), PyObject* Py_UNUSED(kwargs)) {
@@ -475,8 +494,8 @@ static PyObject* Py_TLVector_sq_item(const Py_TLVector* self, const ssize_t inde
     return Py_TLVector_getitem(self, index);
 }
 
-static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t index) {
-    const PyObject* old_ref = self->out_refs[index];
+static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t index, const bool self_is_bool) {
+    const PyObject* old_ref = self_is_bool ? NULL : self->out_refs[index];
 
     if (self->vector->message_def->type == TLOBJECT && old_ref == NULL) {
         utl_Message* message = utl_Vector_getMessage(self->vector, index);
@@ -494,9 +513,11 @@ static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t i
     Py_XDECREF(old_ref);
     utl_Vector_remove(self->vector, index);
 
-    const int32_t new_size = utl_Vector_size(self->vector);
-    memcpy(self->out_refs + index, self->out_refs + index + 1, (new_size - index) * sizeof(void*));
-    self->out_refs[new_size] = NULL;
+    if(!self_is_bool) {
+        const int32_t new_size = utl_Vector_size(self->vector);
+        memcpy(self->out_refs + index, self->out_refs + index + 1, (new_size - index) * sizeof(void*));
+        self->out_refs[new_size] = NULL;
+    }
 }
 
 static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_ssize, PyObject* value) {
@@ -520,8 +541,10 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
     if(index < 0)
         index = vector_size + index;
 
+    const bool is_bool = utl_tlvector_internal_is_bool(self);
+
     if(value == NULL) {
-        Py_TLVector_remove_at_index(self, index);
+        Py_TLVector_remove_at_index(self, index, is_bool);
         return 0;
     }
 
@@ -529,13 +552,15 @@ static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_s
         return -1;
     }
 
-    Py_XDECREF(self->out_refs[index]);
+    if(!is_bool) {
+        Py_XDECREF(self->out_refs[index]);
 
-    if(value != Py_True && value != Py_False) {
-        self->out_refs[index] = value;
-        Py_INCREF(value);
-    } else {
-        self->out_refs[index] = NULL;
+        if(value != Py_True && value != Py_False) {
+            self->out_refs[index] = value;
+            Py_INCREF(value);
+        } else {
+            self->out_refs[index] = NULL;
+        }
     }
 
     return 0;
@@ -647,25 +672,26 @@ static PyObject* Py_TLVector_append(Py_TLVector* self, PyObject* args) {
         return NULL;
     }
 
-    if(obj != Py_True && obj != Py_False) {
-        const ssize_t size = utl_Vector_size(self->vector);
-        const ssize_t refs_capacity = (size / 128 + 2) * 128;
-        const ssize_t refs_capacity_old = ((size - 1) / 128 + 2) * 128;
-        const ssize_t index = size - 1;
+    if(utl_tlvector_internal_is_bool(self))
+        Py_RETURN_NONE;
 
-        if(refs_capacity_old != refs_capacity) {
-            self->out_refs = realloc(self->out_refs, refs_capacity * sizeof(void*));
-            for(ssize_t i = index + 1; i < refs_capacity; ++i) {
-                self->out_refs[i] = NULL;
-            }
-        }
+    const ssize_t size = utl_Vector_size(self->vector);
+    const ssize_t refs_capacity = (size / 128 + 2) * 128;
+    const ssize_t refs_capacity_old = ((size - 1) / 128 + 2) * 128;
+    const ssize_t index = size - 1;
 
-        if(self->vector->message_def->type == VECTOR) {
-            self->out_refs[index] = NULL;
-        } else {
-            self->out_refs[index] = obj;
-            Py_INCREF(obj);
+    if(refs_capacity_old != refs_capacity) {
+        self->out_refs = realloc(self->out_refs, refs_capacity * sizeof(void*));
+        for(ssize_t i = index + 1; i < refs_capacity; ++i) {
+            self->out_refs[i] = NULL;
         }
+    }
+
+    if(obj == Py_True || obj == Py_False || self->vector->message_def->type == VECTOR) {
+        self->out_refs[index] = NULL;
+    } else {
+        self->out_refs[index] = obj;
+        Py_INCREF(obj);
     }
 
     Py_RETURN_NONE;

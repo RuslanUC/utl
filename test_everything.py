@@ -1,3 +1,4 @@
+import gc
 from io import BytesIO
 from typing import cast, Optional
 
@@ -719,3 +720,24 @@ def test_integer_vector_readonly() -> None:
     assert ro.longs[0] == (1 << 40) + 1
     assert ro.i128s[0] == int128_max
     assert ro.i256s[0] == int256_min
+
+
+def test_bool_vector_append_grows_out_refs() -> None:
+    cls = pyutl.parse_tl("boolvec#00000031 v:Vector<Bool> = BoolVec;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(v=[])
+    vec = obj.v
+    for i in range(300):
+        vec.append(i % 2 == 0)
+    assert len(vec) == 300
+    values = [vec[i] for i in range(300)]
+    assert all(isinstance(value, bool) for value in values)
+    assert all(vec[i] is values[i] for i in range(300))
+
+    obj2 = cls(v=[])
+    for _ in range(300):
+        obj2.v.append(True)
+    assert len(obj2.v) == 300
+    del obj2
+    gc.collect()
