@@ -9,6 +9,16 @@
 #include "string_view.h"
 #include "constants.h"
 
+#if UTL_STRING_POOL_MUTEX
+#include <threads.h>
+
+static mtx_t pool_mutex;
+static once_flag pool_once = ONCE_FLAG_INIT;
+static void pool_lock_init(void) {
+    mtx_init(&pool_mutex, mtx_recursive);
+}
+#endif
+
 #define UTL_STRING_POOL_STRUCT_NONDATA_SIZE (sizeof(size_t) + sizeof(void*) + sizeof(void*))
 #define UTL_STRING_POOL_OBJECTS_PER_PAGE 8
 
@@ -81,6 +91,11 @@ utl_StringView utl_StringPool_alloc(size_t size) {
 
     ++size; // Because we need to add extra \0 to the end of string
 
+#if UTL_STRING_POOL_MUTEX
+    call_once(&pool_once, pool_lock_init);
+    mtx_lock(&pool_mutex);
+#endif
+
     utl_StringPoolObjectBase* string = NULL;
     if(size <= UTL_STRING_POOL_SMALL_SIZE) {
         utl_StringPool_maybe_alloc_new_page(
@@ -115,6 +130,10 @@ utl_StringView utl_StringPool_alloc(size_t size) {
     --string->page->free_objects;
     string->length = size;
 
+#if UTL_STRING_POOL_MUTEX
+    mtx_unlock(&pool_mutex);
+#endif
+
     --size;
 
     const utl_StringView ret = {
@@ -128,6 +147,12 @@ utl_StringView utl_StringPool_alloc(size_t size) {
 
 void utl_StringPool_free(const utl_StringView string) {
     utl_StringPoolObjectBase* obj = (utl_StringPoolObjectBase*)string.data - 1;
+
+#if UTL_STRING_POOL_MUTEX
+    call_once(&pool_once, pool_lock_init);
+    mtx_lock(&pool_mutex);
+#endif
+
     ++obj->page->free_objects;
 
     switch (obj->page->max_size + sizeof(utl_StringPoolObjectBase)) {
@@ -146,6 +171,10 @@ void utl_StringPool_free(const utl_StringView string) {
         default:
             assert(0);
     }
+
+#if UTL_STRING_POOL_MUTEX
+    mtx_unlock(&pool_mutex);
+#endif
 }
 
 utl_StringView utl_StringPool_realloc(utl_StringView string, size_t size) {
