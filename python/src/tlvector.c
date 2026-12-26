@@ -15,7 +15,7 @@ static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int3
             return PyLong_FromLong(utl_Vector_getInt32(self->vector, index));
         }
         case INT64: {
-            return PyLong_FromLong(utl_Vector_getInt64(self->vector, index));
+            return PyLong_FromLongLong(utl_Vector_getInt64(self->vector, index));
         }
         case INT128: {
             const utl_Int128 value = utl_Vector_getInt128(self->vector, index);
@@ -87,7 +87,7 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
             return PyLong_FromLong(utl_RoVector_getInt32(self->ro_vector, index));
         }
         case INT64: {
-            return PyLong_FromLong(utl_RoVector_getInt64(self->ro_vector, index));
+            return PyLong_FromLongLong(utl_RoVector_getInt64(self->ro_vector, index));
         }
         case INT128: {
             const utl_Int128 value = utl_RoVector_getInt128(self->ro_vector, index);
@@ -378,15 +378,15 @@ void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, const bool is
     if(obj == NULL || obj->userdata != NULL)
         return;
 
-    const utl_MessageDefVector def = *obj->message_def;
+    const utl_FieldType def_type = obj->message_def->type;
     if(is_readonly) {
         utl_RoVector* tlvec = (utl_RoVector*)obj;
         const int32_t size = utl_RoVector_size(tlvec);
-        if(def.type == TLOBJECT) {
+        if(def_type == TLOBJECT) {
             for(int32_t i = 0; i < size; ++i) {
                 pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)utl_RoVector_getMessage(tlvec, i), true);
             }
-        } else if(def.type == VECTOR) {
+        } else if(def_type == VECTOR) {
             for(int32_t i = 0; i < size; ++i) {
                 pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)utl_RoVector_getVector(tlvec, i), true);
             }
@@ -395,11 +395,11 @@ void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, const bool is
     } else {
         utl_Vector* tlvec = (utl_Vector*)obj;
         const int32_t size = utl_Vector_size(tlvec);
-        if(def.type == TLOBJECT) {
+        if(def_type == TLOBJECT) {
             for(int32_t i = 0; i < size; ++i) {
                 pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)utl_Vector_getMessage(tlvec, i), false);
             }
-        } else if(def.type == VECTOR) {
+        } else if(def_type == VECTOR) {
             for(int32_t i = 0; i < size; ++i) {
                 pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)utl_Vector_getVector(tlvec, i), false);
             }
@@ -409,7 +409,7 @@ void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, const bool is
 }
 
 static void Py_TLVector_dealloc(Py_TLVector* self) {
-    const utl_MessageDefVector def = *self->vector_hdr->message_def;
+    const utl_FieldType def_type = self->vector_hdr->message_def->type;
     const bool is_readonly = self->readonly;
     const int32_t fields_count = is_readonly ? self->ro_vector->elements_count : self->vector->size;
 
@@ -417,12 +417,12 @@ static void Py_TLVector_dealloc(Py_TLVector* self) {
         Py_XDECREF(self->out_refs[i]);
 
         if(self->out_refs[i] == NULL) {
-            if(def.type == TLOBJECT) {
+            if(def_type == TLOBJECT) {
                 utl_MessageHeader* hdr = is_readonly
                                              ? (utl_MessageHeader*)utl_RoVector_getMessage(self->ro_vector, i)
                                              : (utl_MessageHeader*)utl_Vector_getMessage(self->vector, i);
                 pyutl_internal_tlobject_free_recursive(hdr, is_readonly);
-            } else if(def.type == VECTOR) {
+            } else if(def_type == VECTOR) {
                 utl_VectorHeader* hdr = is_readonly
                                              ? (utl_VectorHeader*)utl_RoVector_getVector(self->ro_vector, i)
                                              : (utl_VectorHeader*)utl_Vector_getVector(self->vector, i);
