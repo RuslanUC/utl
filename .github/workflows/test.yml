@@ -30,20 +30,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --only-group test
 
-      - name: debug what uv installed
-        run: |
-          . .venv/bin/activate
-          python -c "import sys, sysconfig; print(sys.executable); print(sys.version); print('Py_GIL_DISABLED =', sysconfig.get_config_var('Py_GIL_DISABLED'))"
-          cmake --version
-          PY="$(uv run python -c 'import sys; print(sys.executable)')"
-          echo "Selected Python: $PY"
-
       - name: Configure CMake
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
           -DPython3_ROOT_DIR=".venv"
-          -DPython3_EXECUTABLE="$( uv python find )"
+          -DPython3_EXECUTABLE:FILEPATH="$(uv run --python 3.13t python -c 'import sys; print(sys.executable)')"
+          --debug-find
 
       - name: Build
         run: cmake --build build -j
