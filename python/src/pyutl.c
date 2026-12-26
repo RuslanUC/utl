@@ -74,6 +74,8 @@ static void pyutl_module_free(void* module) {
         if(PYUTL_CACHED_OBJECT == def->type) {
             Py_DECREF(def->python_cls);
             free(def);
+        } else if(PYUTL_CACHED_TYPE == def->type) {
+            Py_DECREF(def->python_cls);
         }
     }
 

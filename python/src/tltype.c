@@ -47,7 +47,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
     PyObject* new_type = PyType_FromSpec(&spec);
     utl_StringPool_free(name_view);
     if(!new_type) {
-        return 0;
+        return NULL;
     }
 
     PyObject* typedef_capsule = PyCapsule_New(type_def, NULL, NULL);

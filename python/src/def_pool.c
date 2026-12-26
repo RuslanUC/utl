@@ -23,12 +23,17 @@ static inline int qsort_strcmp(const void* a, const void* b) {
 // TODO: check that ->type is PYUTL_CACHED_OBJECT or PYUTL_CACHED_TYPE in callers of this function
 pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* message_def) {
     pyutl_ModuleState* state = pyutl_ModuleState_get();
+    if(!state)
+        return NULL;
+
     const ptrdiff_t cached_def_idx = hmgeti(state->defs_cache, (intptr_t)message_def);
 
     if(cached_def_idx >= 0)
         return state->defs_cache[cached_def_idx].value;
 
     PyObject* type = Py_TLObject_createType(message_def);
+    if(!type)
+        return NULL;
 
     const size_t struct_size = sizeof(pyutl_MessageDef);
     const size_t names_arr_size = sizeof(char*) * message_def->fields_num;
@@ -39,6 +44,12 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
         names_buf_size += message_def->fields[i].name.size + 1;
 
     uint8_t* base_def_ptr = malloc(struct_size + names_buf_size + names_arr_size + nums_arr_size);
+    if(!base_def_ptr) {
+        Py_DECREF(type);
+        PyErr_NoMemory();
+        return NULL;
+    }
+
     pyutl_MessageDef* cached_def = (pyutl_MessageDef*)base_def_ptr;
     cached_def->type = PYUTL_CACHED_OBJECT;
     cached_def->python_cls = (PyTypeObject*)type;
@@ -80,6 +91,7 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
         const int index = binary_search_str(cached_def->field_names, message_def->fields_num, field_name.data, field_name.size);
         if(index < 0) {
             _UTL_LOG("Failed field look up: \"%.*s\"", (int)field_name.size, field_name.data);
+            Py_DECREF(cached_def->python_cls);
             free(cached_def);
             PyErr_SetString(PyExc_RuntimeError, "Failed to look up just inserted field name inside pyutl_MessageDef.");
             return NULL;
@@ -225,6 +237,9 @@ PyObject* Py_DefPool_create_type(const Py_DefPool* self, PyObject* args) {
     }
 
     PyObject* type = Py_TLType_createType(type_def);
+    if(!type)
+        return NULL;
+
     Py_INCREF(type);
     return type;
 }
@@ -248,6 +263,9 @@ PyObject* Py_DefPool_get_type(const Py_DefPool* self, PyObject* args) {
     }
 
     PyObject* type = Py_TLType_createType(type_def);
+    if(!type)
+        return NULL;
+
     Py_INCREF(type);
     return type;
 }
