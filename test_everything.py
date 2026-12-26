@@ -439,3 +439,41 @@ def test_read_empty_buffer() -> None:
         cls.read_bytes(b"")
     with pytest.raises(ValueError, match="EOF"):
         cls.read(BytesIO())
+
+
+def test_readonly_vector_element_access() -> None:
+    inputPeerUser = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
+    assert inputPeerUser
+
+    container = pyutl.parse_tl("testReadonlyVec#0000f001 peers:Vector<InputPeer> = TestReadonlyVec;", 177, pyutl.TLSection.TYPES)
+    assert container
+
+    obj = container(peers=[inputPeerUser(user_id=1, access_hash=2), inputPeerUser(user_id=3, access_hash=4)])
+    ro = pyutl.TLObject.read_bytes(obj.write(), read_only=True)
+    assert ro is not None
+
+    peers = ro.peers
+    assert peers is not None
+    assert peers[0] is not None
+    assert peers[1] is not None
+    assert peers[0].user_id == 1
+    assert peers[0].access_hash == 2
+    assert peers[1].user_id == 3
+    assert peers[1].access_hash == 4
+    assert ro.peers is peers
+    assert peers[0] is peers[0]
+
+    nested_cls = pyutl.parse_tl("testReadonlyNestedVec#0000f002 xs:Vector<Vector<int>> = TestReadonlyNestedVec;", 177, pyutl.TLSection.TYPES)
+    assert nested_cls
+
+    nested = nested_cls(xs=[[1, 2, 3], [4, 5]])
+    ro_nested = pyutl.TLObject.read_bytes(nested.write(), read_only=True)
+    assert ro_nested is not None
+
+    inner = ro_nested.xs[0]
+    assert inner is not None
+    assert inner[0] == 1
+    assert inner[1] == 2
+    assert inner[2] == 3
+    assert ro_nested.xs[1][0] == 4
+    assert ro_nested.xs[0] is inner

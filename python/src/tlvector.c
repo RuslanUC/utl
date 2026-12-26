@@ -133,9 +133,10 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
 
             PyObject* bytes = self->out_refs[self->ro_vector->elements_count];
             ((Py_TLObject*)result_obj)->out_refs[message_def->fields_num] = bytes;
+            assert(bytes != NULL);
             Py_INCREF(bytes);
 
-            break;
+            return result_obj;
         }
         case VECTOR: {
             utl_RoVector* vector = utl_RoVector_getVector(self->ro_vector, index);
@@ -149,9 +150,10 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
             PyObject* bytes = self->out_refs[self->ro_vector->elements_count];
 
             ((Py_TLObject*)result_obj)->out_refs[vector->elements_count] = bytes;
+            assert(bytes != NULL);
             Py_INCREF(bytes);
 
-            break;
+            return result_obj;
         }
 
         case STATIC_FIELDS_END:

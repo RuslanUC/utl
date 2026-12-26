@@ -163,6 +163,7 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
 
             PyObject* bytes = self->out_refs[self->ro_message->message_def->fields_num];
             ((Py_TLObject*)result_obj)->out_refs[message_def->fields_num] = bytes;
+            assert(bytes != NULL);
             Py_INCREF(bytes);
 
             _UTL_LOG("Get object field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, message);
@@ -181,6 +182,7 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
 
             PyObject* bytes = self->out_refs[self->ro_message->message_def->fields_num];
             ((Py_TLObject*)result_obj)->out_refs[vector->elements_count] = bytes;
+            assert(bytes != NULL);
             Py_INCREF(bytes);
 
             _UTL_LOG("Get vector field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, vector);
