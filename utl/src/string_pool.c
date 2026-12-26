@@ -9,6 +9,8 @@
 #include "string_view.h"
 #include "constants.h"
 
+#if UTL_USE_STRING_POOL
+
 #if UTL_STRING_POOL_MUTEX
 #include <threads.h>
 
@@ -203,3 +205,41 @@ utl_StringView utl_StringPool_realloc(utl_StringView string, size_t size) {
     string.data[size] = '\0';
     return string;
 }
+
+#else
+
+utl_StringView utl_StringPool_alloc(const size_t size) {
+    if (size > UTL_MAX_STRING_LENGTH) {
+        return (utl_StringView){
+            .size = 0,
+            .data = NULL,
+        };
+    }
+
+    const utl_StringView ret = {
+        .size = size,
+        .data = malloc(size + 1),
+    };
+
+    ret.data[size] = '\0';
+    return ret;
+}
+
+void utl_StringPool_free(const utl_StringView string) {
+    free(string.data);
+}
+
+utl_StringView utl_StringPool_realloc(utl_StringView string, const size_t size) {
+    if(string.data == NULL)
+        return utl_StringPool_alloc(size);
+
+    if(size > UTL_MAX_STRING_LENGTH)
+        return string;
+
+    string.data = realloc(string.data, size + 1);
+    string.size = size;
+    string.data[size] = '\0';
+    return string;
+}
+
+#endif
