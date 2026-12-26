@@ -194,7 +194,7 @@ void utl_Message_setBool(const utl_Message* message, const utl_FieldDef* field, 
     }
 }
 
-void utl_Message_setBytes_internal(const utl_Message* message, const utl_FieldDef* field, const utl_StringView value, const utl_FieldType check_type) {
+static void utl_Message_setBytes_internal(const utl_Message* message, const utl_FieldDef* field, const utl_StringView value, const utl_FieldType check_type) {
     if (field->type != check_type || value.size > UTL_MAX_STRING_LENGTH) {
         return;
     }
@@ -315,7 +315,7 @@ bool utl_Message_getBool(const utl_Message* message, const utl_FieldDef* field) 
     return false;
 }
 
-utl_StringView utl_Message_getBytes_internal(const utl_Message* message, const utl_FieldDef* field, const utl_FieldType check_type) {
+static utl_StringView utl_Message_getBytes_internal(const utl_Message* message, const utl_FieldDef* field, const utl_FieldType check_type) {
     const utl_StringView empty = {.size = 0, .data = NULL};
 
     if (field->type != check_type) {

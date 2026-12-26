@@ -2,6 +2,7 @@
 
 #include "string_pool.h"
 
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -125,34 +126,26 @@ utl_StringView utl_StringPool_alloc(size_t size) {
     return ret;
 }
 
-void utl_StringPool_free(utl_StringView string) {
+void utl_StringPool_free(const utl_StringView string) {
     utl_StringPoolObjectBase* obj = (utl_StringPoolObjectBase*)string.data - 1;
     ++obj->page->free_objects;
 
-    utl_StringPoolObjectBase* free_list = NULL;
     switch (obj->page->max_size + sizeof(utl_StringPoolObjectBase)) {
-        case sizeof(utl_StringPoolObjectSmall): {
-            free_list = (utl_StringPoolObjectBase*)small_free_list;
+        case sizeof(utl_StringPoolObjectSmall):
+            obj->next = (utl_StringPoolObjectBase*)small_free_list;
             small_free_list = (utl_StringPoolObjectSmall*)obj;
             break;
-        }
-        case sizeof(utl_StringPoolObjectMedium): {
-            free_list = (utl_StringPoolObjectBase*)medium_free_list;
+        case sizeof(utl_StringPoolObjectMedium):
+            obj->next = (utl_StringPoolObjectBase*)medium_free_list;
             medium_free_list = (utl_StringPoolObjectMedium*)obj;
             break;
-        }
-        case sizeof(utl_StringPoolObjectBig): {
-            free_list = (utl_StringPoolObjectBase*)big_free_list;
+        case sizeof(utl_StringPoolObjectBig):
+            obj->next = (utl_StringPoolObjectBase*)big_free_list;
             big_free_list = (utl_StringPoolObjectBig*)obj;
             break;
-        }
-        default: {
-            printf("UNREACHABLE\n");
-            return;
-        }
+        default:
+            assert(0);
     }
-
-    obj->next = free_list;
 }
 
 utl_StringView utl_StringPool_realloc(utl_StringView string, size_t size) {

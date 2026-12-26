@@ -35,6 +35,9 @@ void utl_Arena_free(utl_Arena* arena) {
 
         free(old_head);
     }
+
+    arena->head = NULL;
+    arena->tail = NULL;
 }
 
 void* utl_Arena_alloc(utl_Arena* arena, size_t n_bytes) {

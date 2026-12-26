@@ -19,7 +19,7 @@ utl_Vector* utl_Vector_new(utl_MessageDefVector* vector_def, const int32_t initi
     return vector;
 }
 
-utl_StringView utl_Vector_getBytes_internal(const utl_Vector* vector, int32_t index, utl_FieldType check_type);
+static utl_StringView utl_Vector_getBytes_internal(const utl_Vector* vector, int32_t index, utl_FieldType check_type);
 
 void utl_Vector_free(utl_Vector* vector) {
     //_UTL_LOG("Freeing tlvector %p", vector);
@@ -41,15 +41,15 @@ int32_t utl_Vector_capacity(const utl_Vector* vector) {
     return vector->capacity;
 }
 
-void utl_Vector_resize(utl_Vector* vector, const bool force) {
+static void utl_Vector_resize(utl_Vector* vector) {
     const int32_t capacity = utl_Vector_capacity(vector);
 
-    if (force || vector->size >= capacity) {
+    if (vector->size >= capacity) {
         const size_t element_size = vector->message_def->element_size;
         const int32_t old_capacity = vector->capacity;
-        vector->capacity = capacity * 1.25 + 1;
+        vector->capacity = (int32_t)((double)capacity * 1.25) + 1;
         vector->data = realloc(vector->data, element_size * vector->capacity);
-        memset(vector->data + vector->size * element_size, 0, element_size * (vector->capacity - old_capacity));
+        memset(vector->data + old_capacity * element_size, 0, element_size * (vector->capacity - old_capacity));
     }
 }
 
@@ -149,19 +149,12 @@ bool utl_Vector_equals(const utl_Vector* a, const utl_Vector* b) {
 #define UTL_VECTOR_APPEND(NAME, TL_TYPE, INDEX, C_TYPE) void utl_Vector_append##NAME(utl_Vector* vector, C_TYPE value) { \
         if (vector->message_def->type != TL_TYPE) \
             return; \
-        utl_Vector_resize(vector, false); \
+        utl_Vector_resize(vector); \
         const size_t item_offset = vector->message_def->element_size * INDEX; \
         *(C_TYPE*)(vector->data + item_offset) = value; \
     }
 
-void utl_Vector_appendInt32(utl_Vector* vector, int32_t value) {
-    if (vector->message_def->type != INT32) return;
-    utl_Vector_resize(vector, 0);
-    const size_t item_offset = vector->message_def->element_size * vector->size++;
-    *(int32_t*)(vector->data + item_offset) = value;
-}
-
-//UTL_VECTOR_APPEND(Int32, INT32, vector->size++, int32_t)
+UTL_VECTOR_APPEND(Int32, INT32, vector->size++, int32_t)
 UTL_VECTOR_APPEND(Int64, INT64, vector->size++, int64_t)
 UTL_VECTOR_APPEND(Double, DOUBLE, vector->size++, double)
 UTL_VECTOR_APPEND(Bool, FULL_BOOL, vector->size++, bool)
@@ -172,7 +165,7 @@ void utl_Vector_appendInt128(utl_Vector* vector, utl_Int128 value) {
     if (vector->message_def->type != INT128)
         return;
 
-    utl_Vector_resize(vector, false);
+    utl_Vector_resize(vector);
     const size_t item_offset = vector->message_def->element_size * vector->size++;
     memcpy(vector->data + item_offset, value.value, 16);
 }
@@ -181,7 +174,7 @@ void utl_Vector_appendInt256(utl_Vector* vector, utl_Int256 value) {
     if (vector->message_def->type != INT256)
         return;
 
-    utl_Vector_resize(vector, false);
+    utl_Vector_resize(vector);
     const size_t item_offset = vector->message_def->element_size * vector->size++;
     memcpy(vector->data + item_offset, value.value, 32);
 }
@@ -190,7 +183,7 @@ void utl_Vector_setBytes_internal(utl_Vector* vector, const int32_t index, const
     if(value.size > UTL_MAX_STRING_LENGTH)
         return;
 
-    utl_Vector_resize(vector, false);
+    utl_Vector_resize(vector);
     utl_StringView* bytes = vector->data + vector->message_def->element_size * index;
 
     *bytes = utl_StringPool_realloc(*bytes, value.size);
@@ -201,7 +194,7 @@ void utl_Vector_appendBytes(utl_Vector* vector, utl_StringView value) {
     if (vector->message_def->type != BYTES)
         return;
 
-    utl_Vector_resize(vector, false);
+    utl_Vector_resize(vector);
     utl_Vector_setBytes_internal(vector, vector->size++, value);
 }
 
@@ -209,7 +202,7 @@ void utl_Vector_appendString(utl_Vector* vector, utl_StringView value) {
     if (vector->message_def->type != STRING)
         return;
 
-    utl_Vector_resize(vector, false);
+    utl_Vector_resize(vector);
     utl_Vector_setBytes_internal(vector, vector->size++, value);
 }
 
@@ -309,13 +302,13 @@ utl_Int256 utl_Vector_getInt256(const utl_Vector* vector, const int32_t index) {
     return result;
 }
 
-utl_StringView utl_Vector_getBytes_internal(const utl_Vector* vector, const int32_t index, const utl_FieldType check_type) {
+static utl_StringView utl_Vector_getBytes_internal(const utl_Vector* vector, const int32_t index, const utl_FieldType check_type) {
     const utl_StringView empty = {.size = 0, .data = NULL};
     if (vector->message_def->type != check_type || index >= vector->size)
         return empty;
 
     const utl_StringView* bytes = vector->data + vector->message_def->element_size * index;
-    if (bytes == NULL) {
+    if (bytes->data == NULL) {
         return empty;
     }
 
