@@ -25,6 +25,7 @@ jobs:
           enable-cache: true
           restore-cache: true
           save-cache: true
+          activate-environment: true
 
       - name: Install dependencies
         run: uv sync --locked --all-groups --all-extras --dev
@@ -33,7 +34,7 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
-          -DPython3_ROOT_DIR=${{ steps.setup-uv.outputs.venv }}
+          -DPython3_ROOT_DIR="$VIRTUAL_ENV"
           -DPython3_EXECUTABLE="$( uv python find )"
 
       - name: Build
