@@ -530,6 +530,8 @@ static void Py_TLObject_dealloc(Py_TLObject* self) {
 }
 
 void Py_TLObject_init_message(Py_TLObject* self, utl_MessageDef* def, utl_Message* message) {
+    self->readonly = false;
+
     if(message != NULL)
         self->message = message;
     else
@@ -545,7 +547,7 @@ void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message) {
     self->ro_message = message;
     self->ro_message->userdata = self;
 
-    self->out_refs = calloc(self->message->message_def->fields_num + 1, sizeof(void*));
+    self->out_refs = calloc(self->ro_message->message_def->fields_num + 1, sizeof(void*));
 }
 
 static PyObject* Py_TLObject_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), PyObject* Py_UNUSED(kwargs)) {
