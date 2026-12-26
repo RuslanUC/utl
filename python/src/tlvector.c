@@ -55,7 +55,7 @@ static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int3
             }
 
             utl_MessageDef* message_def = ((utl_MessageHeader*)message)->message_def;
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
 
@@ -128,7 +128,7 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
 
             utl_MessageDef* message_def = ((utl_MessageHeader*)message)->message_def;
 
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
 

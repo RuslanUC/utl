@@ -22,17 +22,19 @@ static inline int qsort_strcmp(const void* a, const void* b) {
 }
 
 // TODO: check that ->type is PYUTL_CACHED_OBJECT or PYUTL_CACHED_TYPE in callers of this function
-pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* message_def) {
-    pyutl_ModuleState* state = pyutl_ModuleState_get();
-    if(!state)
+pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* message_def, PyObject* module) {
+    pyutl_ModuleState* state = PyModule_GetState(module);
+    if(!state) {
+        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
         return NULL;
+    }
 
     const ptrdiff_t cached_def_idx = hmgeti(state->defs_cache, (intptr_t)message_def);
 
     if(cached_def_idx >= 0)
         return state->defs_cache[cached_def_idx].value;
 
-    PyObject* type = Py_TLObject_createType(message_def);
+    PyObject* type = Py_TLObject_createType(message_def, module);
     if(!type)
         return NULL;
 
@@ -163,7 +165,7 @@ PyObject* Py_DefPool_parse(const Py_DefPool* self, PyObject* args) {
     _UTL_LOG_DECIND();
     // @formatter:on
 
-    pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+    pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
     if(!cached_def)
         return NULL;
 
@@ -208,7 +210,7 @@ PyObject* Py_DefPool_get_constructor(const Py_DefPool* self, PyObject* args) {
     if(!message_def)
         Py_RETURN_NONE;
 
-    pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+    pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
     if(!cached_def)
         return NULL;
 
@@ -237,7 +239,7 @@ PyObject* Py_DefPool_create_type(const Py_DefPool* self, PyObject* args) {
         utl_DefPool_addType(self->pool, type_def);
     }
 
-    PyObject* type = Py_TLType_createType(type_def);
+    PyObject* type = Py_TLType_createType(type_def, PyType_GetModule(Py_TYPE(self)));
     if(!type)
         return NULL;
 
@@ -263,7 +265,7 @@ PyObject* Py_DefPool_get_type(const Py_DefPool* self, PyObject* args) {
         Py_RETURN_NONE;
     }
 
-    PyObject* type = Py_TLType_createType(type_def);
+    PyObject* type = Py_TLType_createType(type_def, PyType_GetModule(Py_TYPE(self)));
     if(!type)
         return NULL;
 

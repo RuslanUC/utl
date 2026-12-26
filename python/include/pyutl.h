@@ -29,8 +29,6 @@ typedef struct pyutl_ModuleState {
 
 PyMODINIT_FUNC PyInit__pyutl(void);
 
-pyutl_ModuleState* pyutl_ModuleState_get();
-
 extern PyTypeObject* def_pool_type;
 extern PyTypeObject* tlobject_type;
 extern PyTypeObject* tlvector_type;

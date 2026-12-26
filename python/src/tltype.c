@@ -17,10 +17,12 @@ PyType_Spec pyutl_TLTypeType_spec = {
     Py_TLObject_slots,
 };
 
-PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
-    pyutl_ModuleState* state = pyutl_ModuleState_get();
-    if(!state)
+PyObject* Py_TLType_createType(utl_TypeDef* type_def, PyObject* module) {
+    pyutl_ModuleState* state = PyModule_GetState(module);
+    if(!state) {
+        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
         return NULL;
+    }
 
     const ptrdiff_t cached_def_idx = hmgeti(state->defs_cache, (intptr_t)type_def);
     if(cached_def_idx >= 0)
@@ -44,7 +46,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
         slots,
     };
 
-    PyObject* new_type = PyType_FromSpec(&spec);
+    PyObject* new_type = PyType_FromModuleAndSpec(module, &spec, NULL);
     utl_StringPool_free(name_view);
     if(!new_type) {
         return NULL;

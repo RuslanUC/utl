@@ -7,49 +7,58 @@
 #include "tltype.h"
 #include "stb_ds.h"
 
+// TODO: should be in module state
 PyTypeObject* def_pool_type;
 PyTypeObject* tlobject_type;
 PyTypeObject* tlvector_type;
 PyTypeObject* tltype_type;
 PyObject* bytesio_type;
 
-static PyObject* pyutl_parse_tl(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static pyutl_ModuleState* pyutl_ModuleState_get(PyObject* module) {
+    if(!module) {
+        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
+        return NULL;
+    }
+    return PyModule_GetState(module);
+}
+
+static PyObject* pyutl_parse_tl(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_parse((const Py_DefPool*)state->py_def_pool, args);
 }
 
-static PyObject* pyutl_has_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static PyObject* pyutl_has_type(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_has_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-static PyObject* pyutl_get_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static PyObject* pyutl_get_type(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_get_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-static PyObject* pyutl_create_type(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static PyObject* pyutl_create_type(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_create_type((const Py_DefPool*)state->py_def_pool, args);
 }
 
-static PyObject* pyutl_has_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static PyObject* pyutl_has_constructor(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_has_constructor((const Py_DefPool*)state->py_def_pool, args);
 }
 
-static PyObject* pyutl_get_constructor(PyObject* Py_UNUSED(self), PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
+static PyObject* pyutl_get_constructor(PyObject* module, PyObject* args) {
+    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
     if(!state)
         return NULL;
     return Py_DefPool_get_constructor((const Py_DefPool*)state->py_def_pool, args);
@@ -64,6 +73,114 @@ static PyMethodDef method_table[] = {
     {"get_constructor", (PyCFunction)pyutl_get_constructor, METH_VARARGS, 0,},
     {NULL, NULL, 0, NULL}
 };
+
+static int pyutl_module_init(PyObject* module) {
+    PyObject* pyutl_DefPoolType = NULL;
+    PyObject* pyutl_TLObjectType = NULL;
+    PyObject* pyutl_TLVectorType = NULL;
+    PyObject* pyutl_TLTypeType = NULL;
+    PyObject* collections = NULL;
+    PyObject* seq = NULL;
+    PyObject* seq_ret = NULL;
+    PyObject* io = NULL;
+
+    pyutl_ModuleState* state = PyModule_GetState(module);
+    bytesio_type = NULL;
+
+    pyutl_DefPoolType = PyType_FromModuleAndSpec(module, &pyutl_DefPoolType_spec, NULL);
+    if(!pyutl_DefPoolType) {
+        goto failed;
+    }
+    pyutl_TLObjectType = PyType_FromModuleAndSpec(module, &pyutl_TLObjectType_spec, NULL);
+    if(!pyutl_TLObjectType) {
+        goto failed;
+    }
+    pyutl_TLVectorType = PyType_FromModuleAndSpec(module, &pyutl_TLVectorType_spec, NULL);
+    if(!pyutl_TLVectorType) {
+        goto failed;
+    }
+    pyutl_TLTypeType = PyType_FromModuleAndSpec(module, &pyutl_TLTypeType_spec, NULL);
+    if(!pyutl_TLTypeType) {
+        goto failed;
+    }
+
+    if(PyModule_AddObjectRef(module, "TLObject", pyutl_TLObjectType)) {
+        goto failed;
+    }
+    if(PyModule_AddObjectRef(module, "TLVector", pyutl_TLVectorType)) {
+        goto failed;
+    }
+    if(PyModule_AddObjectRef(module, "TLType", pyutl_TLTypeType)) {
+        goto failed;
+    }
+
+    io = PyImport_ImportModule("io");
+    if(!io) {
+        goto failed;
+    }
+    bytesio_type = PyObject_GetAttrString(io, "BytesIO");
+    Py_CLEAR(io);
+    if(!bytesio_type) {
+        goto failed;
+    }
+
+    collections = PyImport_ImportModule("collections.abc");
+    if(!collections) {
+        goto failed;
+    }
+    seq = PyObject_GetAttrString(collections, "MutableSequence");
+    if(!seq) {
+        goto failed;
+    }
+    seq_ret = PyObject_CallMethod(seq, "register", "O", pyutl_TLVectorType);
+    if(!seq_ret) {
+        goto failed;
+    }
+    Py_XDECREF(collections);
+    Py_XDECREF(seq);
+    Py_XDECREF(seq_ret);
+
+    def_pool_type = (PyTypeObject*)pyutl_DefPoolType;
+    tlobject_type = (PyTypeObject*)pyutl_TLObjectType;
+    tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
+    tltype_type = (PyTypeObject*)pyutl_TLTypeType;
+
+    Py_CLEAR(pyutl_TLObjectType);
+    Py_CLEAR(pyutl_TLVectorType);
+    Py_CLEAR(pyutl_TLTypeType);
+
+    state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
+    if(!state->py_def_pool || PyModule_AddObjectRef(module, "def_pool", state->py_def_pool))
+        goto failed;
+    state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
+    state->defs_cache = NULL;
+    Py_CLEAR(pyutl_DefPoolType);
+
+#ifdef GDB_CHECK_AVAILABLE
+    {
+        const char* wait_for_debugger = getenv("WAIT_FOR_DEBUGGER");
+        if(wait_for_debugger != NULL && !strcmp(wait_for_debugger, "true")) {
+            printf("Waiting for debugger...\n");
+            while(!gdb_check())
+                sleep(1);
+        }
+    }
+#endif
+
+    return 0;
+
+failed:
+    Py_CLEAR(bytesio_type);
+    Py_XDECREF(io);
+    Py_XDECREF(collections);
+    Py_XDECREF(seq);
+    Py_XDECREF(seq_ret);
+    Py_XDECREF(pyutl_DefPoolType);
+    Py_XDECREF(pyutl_TLObjectType);
+    Py_XDECREF(pyutl_TLVectorType);
+    Py_XDECREF(pyutl_TLTypeType);
+    return -1;
+}
 
 static void pyutl_module_free(void* module) {
     const pyutl_ModuleState* state = PyModule_GetState(module);
@@ -86,6 +203,17 @@ static void pyutl_module_free(void* module) {
     Py_CLEAR(bytesio_type);
 }
 
+static struct PyModuleDef_Slot pyutl_module_slots[] = {
+    {Py_mod_exec, pyutl_module_init},
+#if PY_VERSION_HEX >= 0x030D0000
+    {Py_mod_gil, Py_MOD_GIL_NOT_USED},
+#endif
+#if PY_VERSION_HEX >= 0x030C0000
+    // TODO: support Py_mod_multiple_interpreters
+#endif
+    {0, NULL}
+};
+
 static PyModuleDef pyutl_module = {
     .m_base = PyModuleDef_HEAD_INIT,
     .m_name = "_pyutl",
@@ -93,16 +221,8 @@ static PyModuleDef pyutl_module = {
     .m_size = sizeof(pyutl_ModuleState),
     .m_methods = method_table,
     .m_free = pyutl_module_free,
+    .m_slots = pyutl_module_slots,
 };
-
-pyutl_ModuleState* pyutl_ModuleState_get() {
-    PyObject* module = PyState_FindModule(&pyutl_module);
-    if(!module) {
-        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
-        return NULL;
-    }
-    return PyModule_GetState(module);
-}
 
 #if !defined(NDEBUG) && defined(__linux__)
 #define GDB_CHECK_AVAILABLE
@@ -165,117 +285,7 @@ PyMODINIT_FUNC PyInit__pyutl(void) {
     }
 #endif
 
-    PyObject* pyutl_DefPoolType = NULL;
-    PyObject* pyutl_TLObjectType = NULL;
-    PyObject* pyutl_TLVectorType = NULL;
-    PyObject* pyutl_TLTypeType = NULL;
-    PyObject* collections = NULL;
-    PyObject* seq = NULL;
-    PyObject* seq_ret = NULL;
-    PyObject* io = NULL;
-
-    PyObject* m = PyModule_Create(&pyutl_module);
-    if(!m) {
-        goto failed;
-    }
-
-    pyutl_ModuleState* state = PyModule_GetState(m);
-    bytesio_type = NULL;
-
-    pyutl_DefPoolType = PyType_FromSpec(&pyutl_DefPoolType_spec);
-    if(!pyutl_DefPoolType) {
-        goto failed;
-    }
-    pyutl_TLObjectType = PyType_FromSpec(&pyutl_TLObjectType_spec);
-    if(!pyutl_TLObjectType) {
-        goto failed;
-    }
-    pyutl_TLVectorType = PyType_FromSpec(&pyutl_TLVectorType_spec);
-    if(!pyutl_TLVectorType) {
-        goto failed;
-    }
-    pyutl_TLTypeType = PyType_FromSpec(&pyutl_TLTypeType_spec);
-    if(!pyutl_TLTypeType) {
-        goto failed;
-    }
-
-    if(PyModule_AddObjectRef(m, "TLObject", pyutl_TLObjectType)) {
-        goto failed;
-    }
-    if(PyModule_AddObjectRef(m, "TLVector", pyutl_TLVectorType)) {
-        goto failed;
-    }
-    if(PyModule_AddObjectRef(m, "TLType", pyutl_TLTypeType)) {
-        goto failed;
-    }
-
-    io = PyImport_ImportModule("io");
-    if(!io) {
-        goto failed;
-    }
-    bytesio_type = PyObject_GetAttrString(io, "BytesIO");
-    Py_CLEAR(io);
-    if(!bytesio_type) {
-        goto failed;
-    }
-
-    collections = PyImport_ImportModule("collections.abc");
-    if(!collections) {
-        goto failed;
-    }
-    seq = PyObject_GetAttrString(collections, "MutableSequence");
-    if(!seq) {
-        goto failed;
-    }
-    seq_ret = PyObject_CallMethod(seq, "register", "O", pyutl_TLVectorType);
-    if(!seq_ret) {
-        goto failed;
-    }
-    Py_XDECREF(collections);
-    Py_XDECREF(seq);
-    Py_XDECREF(seq_ret);
-
-    def_pool_type = (PyTypeObject*)pyutl_DefPoolType;
-    tlobject_type = (PyTypeObject*)pyutl_TLObjectType;
-    tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
-    tltype_type = (PyTypeObject*)pyutl_TLTypeType;
-
-    Py_CLEAR(pyutl_TLObjectType);
-    Py_CLEAR(pyutl_TLVectorType);
-    Py_CLEAR(pyutl_TLTypeType);
-
-    state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
-    if(!state->py_def_pool || PyModule_AddObjectRef(m, "def_pool", state->py_def_pool))
-        goto failed;
-    state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
-    state->defs_cache = NULL;
-    Py_CLEAR(pyutl_DefPoolType);
-
-#ifdef GDB_CHECK_AVAILABLE
-    {
-        const char* wait_for_debugger = getenv("WAIT_FOR_DEBUGGER");
-        if(wait_for_debugger != NULL && !strcmp(wait_for_debugger, "true")) {
-            printf("Waiting for debugger...\n");
-            while(!gdb_check())
-                sleep(1);
-        }
-    }
-#endif
-
-    return m;
-
-failed:
-    Py_CLEAR(bytesio_type);
-    Py_XDECREF(io);
-    Py_XDECREF(collections);
-    Py_XDECREF(seq);
-    Py_XDECREF(seq_ret);
-    Py_XDECREF(pyutl_DefPoolType);
-    Py_XDECREF(pyutl_TLObjectType);
-    Py_XDECREF(pyutl_TLVectorType);
-    Py_XDECREF(pyutl_TLTypeType);
-    Py_XDECREF(m);
-    return NULL;
+    return PyModuleDef_Init(&pyutl_module);
 }
 
 static inline int strncmp_l(const char* s1, const size_t l1, const char* s2) {

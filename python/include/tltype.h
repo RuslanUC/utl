@@ -9,4 +9,4 @@ typedef struct Py_TLType {
 
 extern PyType_Spec pyutl_TLTypeType_spec;
 
-PyObject* Py_TLType_createType(utl_TypeDef* type_def);
+PyObject* Py_TLType_createType(utl_TypeDef* type_def, PyObject* module);

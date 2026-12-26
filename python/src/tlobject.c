@@ -66,7 +66,7 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
 
             const utl_MessageDef* message_def = message->message_def;
 
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
 
@@ -156,7 +156,7 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
 
             const utl_MessageDef* message_def = message->message_def;
 
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def);
+            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
 
@@ -592,7 +592,7 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
 static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
     const utl_MessageDef* def = ((utl_MessageHeader*)self->message)->message_def;
 
-    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def);
+    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def, PyType_GetModule(Py_TYPE(self)));
     if(!cached)
         return NULL;
 
@@ -626,7 +626,7 @@ static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* val
     }
 
     const utl_MessageDef* def = self->message->message_def;
-    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def);
+    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def, PyType_GetModule(Py_TYPE(self)));
     if(!cached)
         return -1;
 
@@ -720,9 +720,11 @@ static PyObject* Py_TLObject_compare(const Py_TLObject* self, PyObject* other_, 
 }
 
 static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_len, size_t* bytes_read, const bool read_only, const bool deserialize) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get();
-    if(!state)
+    const pyutl_ModuleState* state = PyType_GetModuleState(cls);
+    if(!state) {
+        PyErr_SetString(PyExc_RuntimeError, "_pyutl module is not initialized");
         return NULL;
+    }
 
     utl_MessageDef* def;
     PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
@@ -760,7 +762,7 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
             return NULL;
         }
 
-        pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(def);
+        pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(def, PyType_GetModule(cls));
         if(!cached_def)
             return NULL;
 
@@ -974,7 +976,7 @@ PyType_Spec pyutl_TLObjectType_spec = {
     Py_TLObject_slots,
 };
 
-PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
+PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* module) {
     const utl_MessageDef* def = message_def;
 
     const size_t ns_size = def->namespace_.size ? def->namespace_.size + 1 : 0;
@@ -1002,7 +1004,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
         slots,
     };
 
-    PyObject* new_type = PyType_FromSpec(&spec);
+    PyObject* new_type = PyType_FromModuleAndSpec(module, &spec, NULL);
     utl_StringPool_free(name_view);
     if(!new_type) {
         return 0;
