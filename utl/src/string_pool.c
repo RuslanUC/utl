@@ -56,7 +56,7 @@ static inline void utl_StringPool_maybe_alloc_new_page(utl_StringPoolPageBase** 
     current_page->max_size = object_size - sizeof(utl_StringPoolObjectBase);
     current_page->free_objects = UTL_STRING_POOL_OBJECTS_PER_PAGE;
     current_page->next = next_page;
-    current_page->objects = (utl_StringPoolObjectBase*)current_page + 1;
+    current_page->objects = (utl_StringPoolObjectBase*)(current_page + 1);
 
     for (size_t i = 0; i < UTL_STRING_POOL_OBJECTS_PER_PAGE; ++i) {
         utl_StringPoolObjectBase* obj = (utl_StringPoolObjectBase*)((char*)current_page->objects + i * object_size);
@@ -152,7 +152,7 @@ utl_StringView utl_StringPool_realloc(utl_StringView string, size_t size) {
         return utl_StringPool_alloc(size);
     }
 
-    const utl_StringPoolObjectSmall* obj = (utl_StringPoolObjectSmall*)string.data - 1;
+    const utl_StringPoolObjectBase* obj = (utl_StringPoolObjectBase*)string.data - 1;
     if(size + 1 > obj->page->max_size) {
         utl_StringView new_string = utl_StringPool_alloc(size);
         memcpy(new_string.data, string.data, string.size);
