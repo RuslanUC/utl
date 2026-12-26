@@ -19,11 +19,11 @@ static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int3
         }
         case INT128: {
             const utl_Int128 value = utl_Vector_getInt128(self->vector, index);
-            return _PyLong_FromByteArray((uint8_t*)value.value, 16, true, true);
+            return pyutl_long_from_bytes((uint8_t*)value.value, 16);
         }
         case INT256: {
             const utl_Int256 value = utl_Vector_getInt256(self->vector, index);
-            return _PyLong_FromByteArray((uint8_t*)value.value, 32, true, true);
+            return pyutl_long_from_bytes((uint8_t*)value.value, 32);
         }
         case DOUBLE: {
             return PyFloat_FromDouble(utl_Vector_getDouble(self->vector, index));
@@ -91,11 +91,11 @@ static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int
         }
         case INT128: {
             const utl_Int128 value = utl_RoVector_getInt128(self->ro_vector, index);
-            return _PyLong_FromByteArray((uint8_t*)value.value, 16, true, true);
+            return pyutl_long_from_bytes((uint8_t*)value.value, 16);
         }
         case INT256: {
             const utl_Int256 value = utl_RoVector_getInt256(self->ro_vector, index);
-            return _PyLong_FromByteArray((uint8_t*)value.value, 32, true, true);
+            return pyutl_long_from_bytes((uint8_t*)value.value, 32);
         }
         case DOUBLE: {
             return PyFloat_FromDouble( utl_RoVector_getDouble(self->ro_vector, index));
@@ -221,14 +221,8 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 return false;
             }
             utl_Int128 result;
-#if PY_VERSION_HEX < 0x030D0000
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true) < 0)
-#else
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true, true) < 0)
-#endif
-            {
+            if(pyutl_long_as_bytes(item, (uint8_t*)result.value, 16) < 0)
                 return false;
-            }
             index >= 0 ? utl_Vector_setInt128(vector, index, result) : utl_Vector_appendInt128(vector, result);
             return true;
         }
@@ -238,14 +232,8 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 return false;
             }
             utl_Int256 result;
-#if PY_VERSION_HEX < 0x030D0000
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true) < 0)
-#else
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true, true) < 0)
-#endif
-            {
+            if(pyutl_long_as_bytes(item, (uint8_t*)result.value, 32) < 0)
                 return false;
-            }
             index >= 0 ? utl_Vector_setInt256(vector, index, result) : utl_Vector_appendInt256(vector, result);
             return true;
         }

@@ -25,13 +25,13 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
             const utl_Int128 bytes = utl_Message_getInt128(self->message, field);
             _UTL_LOG("Get int128 field %d (%.*s) of object %p: %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return _PyLong_FromByteArray((uint8_t*)bytes.value, 16, true, true);
+            return pyutl_long_from_bytes((uint8_t*)bytes.value, 16);
         }
         case INT256: {
             const utl_Int256 bytes = utl_Message_getInt256(self->message, field);
             _UTL_LOG("Get int256 field %d (%.*s) of object %p: %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return _PyLong_FromByteArray((uint8_t*)bytes.value, 32, true, true);
+            return pyutl_long_from_bytes((uint8_t*)bytes.value, 32);
         }
         case DOUBLE: {
             const double value = utl_Message_getDouble(self->message, field);
@@ -115,13 +115,13 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
             const utl_Int128 bytes = utl_RoMessage_getInt128(self->ro_message, field);
             _UTL_LOG("Get int128 field %d (%.*s) of object %p: %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return _PyLong_FromByteArray((uint8_t*)bytes.value, 16, true, true);
+            return pyutl_long_from_bytes((uint8_t*)bytes.value, 16);
         }
         case INT256: {
             const utl_Int256 bytes = utl_RoMessage_getInt256(self->ro_message, field);
             _UTL_LOG("Get int256 field %d (%.*s) of object %p: %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return _PyLong_FromByteArray((uint8_t*)bytes.value, 32, true, true);
+            return pyutl_long_from_bytes((uint8_t*)bytes.value, 32);
         }
         case DOUBLE: {
             const double value = utl_RoMessage_getDouble(self->ro_message, field);
@@ -261,14 +261,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 return false;
             }
             const utl_Int128 bytes = {{0}};
-#if PY_VERSION_HEX < 0x030D0000
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true) < 0)
-#else
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true, true) < 0)
-#endif
-            {
+            if(pyutl_long_as_bytes(item, (uint8_t*)bytes.value, 16) < 0)
                 return false;
-            }
             utl_Message_setInt128(self->message, field, bytes);
             _UTL_LOG("Set field %d (%.*s) of object %p to int128 %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
@@ -280,14 +274,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 return false;
             }
             const utl_Int256 bytes = {{0}};
-#if PY_VERSION_HEX < 0x030D0000
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true) < 0)
-#else
-            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true, true) < 0)
-#endif
-            {
+            if(pyutl_long_as_bytes(item, (uint8_t*)bytes.value, 32) < 0)
                 return false;
-            }
             utl_Message_setInt256(self->message, field, bytes);
             _UTL_LOG("Set field %d (%.*s) of object %p to int256 %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
@@ -846,7 +834,10 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
 
         return (PyObject*)obj;
     } else {
-        Py_TLObject* obj = (Py_TLObject*)Py_TLObject_new(cls, NULL, NULL);
+        Py_TLObject* obj = (Py_TLObject*)cls->tp_alloc(cls, 0);
+        if(!obj)
+            return NULL;
+        Py_TLObject_init_message(obj, def, NULL);
 
         utl_Status status;
         const size_t read = utl_decode(obj->message, state->c_def_pool, buf, buf_len, &status);
@@ -1057,11 +1048,28 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def) {
         goto failed;
     }
 
-    if (PyObject_SetAttrString(new_type, "__message_def__", msgdef_capsule) < 0 ||
-        PyObject_SetAttrString(new_type, "__tl_id__", PyLong_FromUnsignedLong(def->id)) < 0 ||
-        PyObject_SetAttrString(new_type, "__layer__", PyLong_FromUnsignedLong(def->layer)) < 0 ||
-        PyObject_SetAttrString(new_type, "__section__", PyLong_FromUnsignedLong(def->section)) < 0 ||
-        PyObject_SetAttrString(new_type, "__tl__", Py_None) < 0) {
+    PyObject* tl_id = PyLong_FromUnsignedLong(def->id);
+    PyObject* layer = PyLong_FromUnsignedLong(def->layer);
+    PyObject* section = PyLong_FromUnsignedLong(def->section);
+    if(!tl_id || !layer || !section) {
+        Py_XDECREF(tl_id);
+        Py_XDECREF(layer);
+        Py_XDECREF(section);
+        goto failed;
+    }
+
+    const bool attrs_set =
+        PyObject_SetAttrString(new_type, "__message_def__", msgdef_capsule) == 0 &&
+        PyObject_SetAttrString(new_type, "__tl_id__", tl_id) == 0 &&
+        PyObject_SetAttrString(new_type, "__layer__", layer) == 0 &&
+        PyObject_SetAttrString(new_type, "__section__", section) == 0 &&
+        PyObject_SetAttrString(new_type, "__tl__", Py_None) == 0;
+
+    Py_DECREF(tl_id);
+    Py_DECREF(layer);
+    Py_DECREF(section);
+
+    if(!attrs_set) {
         goto failed;
     }
 

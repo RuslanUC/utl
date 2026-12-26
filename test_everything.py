@@ -683,3 +683,39 @@ def test_dynamic_type_name_lifetime() -> None:
 
     assert cls.__name__ == "testTypeNameLifetime"
     assert cls.__module__ == "_pyutl"
+
+
+def test_integer_fields_readonly() -> None:
+    cls = pyutl.parse_tl("testNumbers#00000005 i:int l:long i128:int128 i256:int256 = TestNumbers;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    int128_min = -(2**127)
+    int256_max = 2**255 - 1
+
+    obj = cls(i=-1, l=-(1 << 40), i128=int128_min, i256=int256_max)
+    ro = pyutl.TLObject.read_bytes(obj.write(), read_only=True)
+    assert ro is not None
+    assert ro.i == -1
+    assert ro.l == -(1 << 40)
+    assert ro.i128 == int128_min
+    assert ro.i256 == int256_max
+
+
+def test_integer_vector_readonly() -> None:
+    cls = pyutl.parse_tl(
+        "testNumberVectors#00000004 ints:Vector<int> longs:Vector<long> i128s:Vector<int128> i256s:Vector<int256> = TestNumberVectors;",
+        177,
+        pyutl.TLSection.TYPES,
+    )
+    assert cls
+
+    int128_max = 2**127 - 1
+    int256_min = -(2**255)
+
+    obj = cls(ints=[1], longs=[(1 << 40) + 1], i128s=[int128_max], i256s=[int256_min])
+    ro = pyutl.TLObject.read_bytes(obj.write(), read_only=True)
+    assert ro is not None
+    assert ro.ints[0] == 1
+    assert ro.longs[0] == (1 << 40) + 1
+    assert ro.i128s[0] == int128_max
+    assert ro.i256s[0] == int256_min
