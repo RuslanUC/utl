@@ -1,3 +1,4 @@
+#include "logging.h"
 #include "stb_ds.h"
 #include "pyutl.h"
 #include "py_def_pool.h"

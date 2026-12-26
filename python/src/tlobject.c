@@ -4,6 +4,7 @@
 #include "encoder.h"
 #include "decoder.h"
 #include "constants.h"
+#include "logging.h"
 #include "py_def_pool.h"
 #include "string_pool.h"
 
@@ -671,50 +672,14 @@ static PyObject* Py_TLObject_repr(Py_TLObject* self) {
     *tmp = '(';
 
     for(uint16_t i = 0; i < def->fields_num; i++) {
-        utl_FieldDef field = def->fields[i];
-        tmp = utl_EncodeBuf_alloc(&repr_buf, field.name.size);
-        memcpy(tmp, field.name.data, field.name.size);
-        tmp = utl_EncodeBuf_alloc(&repr_buf, 1);
-        *tmp = '=';
+        const utl_FieldDef* field = def->fields + i;
+        const bool has_field = readonly ? utl_RoMessage_hasField(self->ro_message, field) : utl_Message_hasField(self->message, field);
+        PyObject* value = has_field ? Py_TLObject_getitem(self, field) : Py_None;
 
-        PyObject* value;
-        if(readonly ? !utl_RoMessage_hasField(self->ro_message, &field) : !utl_Message_hasField(self->message, &field)) {
-            value = Py_None;
-        } else {
-            value = Py_TLObject_getitem(self, &field);
-        }
+        pyutl_encodebuf_append_repr(&repr_buf, value, field, i >= def->fields_num - 1);
 
-        PyObject* repr = PyObject_Repr(value);
-        if(repr) {
-            ssize_t len;
-            const char *buf = PyUnicode_AsUTF8AndSize(repr, &len);
-            if(buf) {
-                tmp = utl_EncodeBuf_alloc(&repr_buf, len);
-                memcpy(tmp, buf, len);
-            } else {
-                Py_XDECREF(repr);
-                repr = NULL;
-            }
-        }
-
-        if(!repr) {
-            tmp = utl_EncodeBuf_alloc(&repr_buf, 6);
-            tmp[0] = '<';
-            tmp[1] = 'N';
-            tmp[2] = 'U';
-            tmp[3] = 'L';
-            tmp[4] = 'L';
-            tmp[5] = '>';
-        }
-
-        Py_XDECREF(value);
-        Py_XDECREF(repr);
-
-        if(i != def->fields_num - 1) {
-            tmp = utl_EncodeBuf_alloc(&repr_buf, 2);
-            tmp[0] = ',';
-            tmp[1] = ' ';
-        }
+        if(has_field)
+            Py_XDECREF(value);
     }
 
     tmp = utl_EncodeBuf_alloc(&repr_buf, 1);

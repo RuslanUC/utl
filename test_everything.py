@@ -793,3 +793,33 @@ def test_vector_index_bounds() -> None:
     for index in (-4, 3):
         with pytest.raises(IndexError):
             ro_vec[index]
+
+
+def test_repr_object_with_absent_optional_field() -> None:
+    cls = pyutl.parse_tl("inputGeoPoint#48222faf flags:# lat:double long:double accuracy_radius:flags.0?int = InputGeoPoint;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(lat=1.5, long=2.5)
+    expected = "inputGeoPoint(flags=None, lat=1.5, long=2.5, accuracy_radius=None)"
+    assert repr(obj) == expected
+
+    assert obj.lat == 1.5
+    assert obj.long == 2.5
+    assert obj.accuracy_radius is None
+
+    obj_ro = cls.deserialize_bytes(obj.write()[4:], True)
+    assert repr(obj_ro) == expected
+
+    del obj, obj_ro
+    gc.collect()
+
+
+def test_repr_vector() -> None:
+    photoSizeProgressive = pyutl.parse_tl("photoSizeProgressive#fa3efb95 type:string w:int h:int sizes:Vector<int> = PhotoSize;", 177, pyutl.TLSection.TYPES)
+    assert photoSizeProgressive
+
+    obj = photoSizeProgressive(type="test", w=1, h=2, sizes=[1, 2, 3])
+    assert repr(obj) == "photoSizeProgressive(type='test', w=1, h=2, sizes=[1, 2, 3])"
+
+    for _ in range(100):
+        assert repr(obj.sizes) == "[1, 2, 3]"

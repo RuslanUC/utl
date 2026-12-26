@@ -1,4 +1,6 @@
 #include "pyutl.h"
+
+#include "logging.h"
 #include "py_def_pool.h"
 #include "tlobject.h"
 #include "tlvector.h"
@@ -308,4 +310,46 @@ int binary_search_str(char** arr, const int arr_length, const char* key, const i
     }
 
     return -1;
+}
+
+void pyutl_encodebuf_append_repr(utl_EncodeBuf* repr_buf, PyObject* value, const utl_FieldDef* field, const bool is_last) {
+    char* tmp;
+
+    if(field) {
+        tmp = utl_EncodeBuf_alloc(repr_buf, field->name.size);
+        memcpy(tmp, field->name.data, field->name.size);
+        tmp = utl_EncodeBuf_alloc(repr_buf, 1);
+        *tmp = '=';
+    }
+
+    PyObject* repr = PyObject_Repr(value);
+    if(repr) {
+        ssize_t len;
+        const char *buf = PyUnicode_AsUTF8AndSize(repr, &len);
+        if(buf) {
+            tmp = utl_EncodeBuf_alloc(repr_buf, len);
+            memcpy(tmp, buf, len);
+        } else {
+            Py_XDECREF(repr);
+            repr = NULL;
+        }
+    }
+
+    if(!repr) {
+        tmp = utl_EncodeBuf_alloc(repr_buf, 6);
+        tmp[0] = '<';
+        tmp[1] = 'N';
+        tmp[2] = 'U';
+        tmp[3] = 'L';
+        tmp[4] = 'L';
+        tmp[5] = '>';
+    }
+
+    Py_XDECREF(repr);
+
+    if(!is_last) {
+        tmp = utl_EncodeBuf_alloc(repr_buf, 2);
+        tmp[0] = ',';
+        tmp[1] = ' ';
+    }
 }

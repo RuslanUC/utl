@@ -580,38 +580,8 @@ static PyObject* Py_TLVector_repr(const Py_TLVector* self) {
 
     for(int32_t i = 0; i < size; i++) {
         PyObject* value = Py_TLVector_getitem(self, i);
-
-        PyObject* repr = PyObject_Repr(value);
-        if(repr) {
-            ssize_t len;
-            const char *buf = PyUnicode_AsUTF8AndSize(repr, &len);
-            if(buf) {
-                tmp = utl_EncodeBuf_alloc(&repr_buf, len);
-                memcpy(tmp, buf, len);
-            } else {
-                Py_XDECREF(repr);
-                repr = NULL;
-            }
-        }
-
-        if(!repr) {
-            tmp = utl_EncodeBuf_alloc(&repr_buf, 6);
-            tmp[0] = '<';
-            tmp[1] = 'N';
-            tmp[2] = 'U';
-            tmp[3] = 'L';
-            tmp[4] = 'L';
-            tmp[5] = '>';
-        }
-
+        pyutl_encodebuf_append_repr(&repr_buf, value, NULL, i >= size - 1);
         Py_XDECREF(value);
-        Py_XDECREF(repr);
-
-        if(i != size - 1) {
-            tmp = utl_EncodeBuf_alloc(&repr_buf, 2);
-            tmp[0] = ',';
-            tmp[1] = ' ';
-        }
     }
 
     tmp = utl_EncodeBuf_alloc(&repr_buf, 1);

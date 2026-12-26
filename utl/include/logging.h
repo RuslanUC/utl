@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdio.h>
+#include <stdbool.h>
 
 #ifndef NDEBUG
 extern bool utl_debug_logging;
