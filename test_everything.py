@@ -419,7 +419,7 @@ def test_read_deserialize() -> None:
 
 
 @pytest.mark.skipif(SKIP_TESTS >= 11, reason="")
-def test_long_string() -> None:
+def test_empty_constructor_with_required_fields() -> None:
     cls = pyutl.parse_tl("testIdk#00000002 some_string:string = TestIdk;", 177, pyutl.TLSection.TYPES)
     assert cls
 
