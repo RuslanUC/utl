@@ -58,8 +58,8 @@ void test_realloc_same_size_type_big() {
 
     char* old_ptr = string.data;
 
-    string = utl_StringPool_realloc(string, 2 * 1024 * 1024 - 1);
-    TEST_ASSERT_EQUAL(2 * 1024 * 1024 - 1, string.size);
+    string = utl_StringPool_realloc(string, 1024 * 1024 - 1);
+    TEST_ASSERT_EQUAL(1024 * 1024 - 1, string.size);
     TEST_ASSERT_EQUAL(old_ptr, string.data);
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
@@ -81,8 +81,8 @@ void test_realloc_bigger_size_type() {
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
     // Medium -> Big
-    string = utl_StringPool_realloc(string, 2 * 1024 * 1024 - 123);
-    TEST_ASSERT_EQUAL(2 * 1024 * 1024 - 123, string.size);
+    string = utl_StringPool_realloc(string, 1024 * 1024 - 123);
+    TEST_ASSERT_EQUAL(1024 * 1024 - 123, string.size);
     TEST_ASSERT_NOT_EQUAL(old_ptr, string.data);
     TEST_ASSERT_EQUAL_STRING("0123456789", string.data);
 
