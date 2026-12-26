@@ -501,7 +501,7 @@ static void Py_TLObject_dealloc(Py_TLObject* self) {
     for (size_t i = 0; i < fields_count + is_readonly; ++i) {
         Py_XDECREF(self->out_refs[i]);
 
-        if(self->out_refs[i] == NULL) {
+        if(i < fields_count && self->out_refs[i] == NULL) {
             utl_FieldDef field = def.fields[i];
             if(field.type == TLOBJECT) {
                 utl_MessageHeader* hdr = is_readonly
@@ -646,6 +646,7 @@ static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* val
 
     const int field_index = binary_search_str(cached->field_names, def->fields_num, buf, len);
     if(field_index < 0) {
+        PyErr_Format(PyExc_AttributeError, "'%s' object has no attribute '%.*s'", Py_TYPE(self)->tp_name, (int)len, buf);
         return -1;
     }
 

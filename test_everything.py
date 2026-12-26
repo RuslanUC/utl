@@ -651,3 +651,16 @@ def test_integer_vector_out_of_range() -> None:
     assert len(obj.longs) == 1
     assert len(obj.i128s) == 1
     assert len(obj.i256s) == 1
+
+
+def test_set_unknown_attribute_raises_attribute_error() -> None:
+    cls = pyutl.parse_tl("inputGeoPoint#48222faf flags:# lat:double long:double = InputGeoPoint;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(lat=1.0, long=2.0)
+
+    with pytest.raises(AttributeError):
+        obj.unknown_field = 123
+
+    obj.lat = 3.0
+    assert obj.lat == 3.0
