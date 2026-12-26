@@ -534,3 +534,120 @@ def test_failed_read_releases_bytesio_buffer(read_only: bool) -> None:
 
     # A leaked memoryview would keep the BytesIO buffer exported and make any resize fail with BufferError.
     bio.write(b"x" * 4096)
+
+
+def test_integer_fields_regular() -> None:
+    cls = pyutl.parse_tl("testNumbers#00000005 i:int l:long i128:int128 i256:int256 = TestNumbers;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    int64_max = 2**63 - 1
+    int64_min = -(2**63)
+    int128_max = 2**127 - 1
+    int128_min = -(2**127)
+    int256_max = 2**255 - 1
+    int256_min = -(2**255)
+
+    obj = cls(i=123, l=(1 << 40) + 123, i128=(1 << 100) + 123, i256=(1 << 200) + 123)
+    assert obj.i == 123
+    assert obj.l == (1 << 40) + 123
+    assert obj.i128 == (1 << 100) + 123
+    assert obj.i256 == (1 << 200) + 123
+
+    obj2 = cast("pyutl.TLObject", pyutl.TLObject.read_bytes(obj.write()))
+    assert obj2.l == obj.l
+    assert obj2.i128 == obj.i128
+    assert obj2.i256 == obj.i256
+
+    obj.l = int64_max
+    assert obj.l == int64_max
+    obj.l = int64_min
+    assert obj.l == int64_min
+    obj.i128 = int128_max
+    assert obj.i128 == int128_max
+    obj.i128 = int128_min
+    assert obj.i128 == int128_min
+    obj.i256 = int256_max
+    assert obj.i256 == int256_max
+    obj.i256 = int256_min
+    assert obj.i256 == int256_min
+
+
+def test_integer_field_out_of_range() -> None:
+    cls = pyutl.parse_tl("testNumbers#00000005 i:int l:long i128:int128 i256:int256 = TestNumbers;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    obj = cls(i=123, l=(1 << 40) + 123, i128=(1 << 100) + 123, i256=(1 << 200) + 123)
+
+    obj.i = 5
+    with pytest.raises(TypeError):
+        obj.i = 2**31
+    with pytest.raises(TypeError):
+        obj.i = -(2**31) - 1
+    assert obj.i == 5
+
+    obj.l = 6
+    with pytest.raises(OverflowError):
+        obj.l = 2**63
+    with pytest.raises(OverflowError):
+        obj.l = -(2**63) - 1
+    assert obj.l == 6
+
+    obj.i128 = 7
+    with pytest.raises(OverflowError):
+        obj.i128 = 2**127
+    with pytest.raises(OverflowError):
+        obj.i128 = -(2**127) - 1
+    assert obj.i128 == 7
+
+    obj.i256 = 8
+    with pytest.raises(OverflowError):
+        obj.i256 = 2**255
+    with pytest.raises(OverflowError):
+        obj.i256 = -(2**255) - 1
+    assert obj.i256 == 8
+
+
+def test_integer_vector_regular() -> None:
+    cls = pyutl.parse_tl(
+        "testNumberVectors#00000004 ints:Vector<int> longs:Vector<long> i128s:Vector<int128> i256s:Vector<int256> = TestNumberVectors;",
+        177,
+        pyutl.TLSection.TYPES,
+    )
+    assert cls
+
+    obj = cls(ints=[1], longs=[(1 << 40) + 1], i128s=[(1 << 100) + 1], i256s=[(1 << 200) + 1])
+    assert obj.longs[0] == (1 << 40) + 1
+    assert obj.i128s[0] == (1 << 100) + 1
+    assert obj.i256s[0] == (1 << 200) + 1
+
+    obj.longs.append(2**50)
+    assert obj.longs[-1] == 2**50
+    obj.longs[0] = 2**60
+    assert obj.longs[0] == 2**60
+
+
+def test_integer_vector_out_of_range() -> None:
+    cls = pyutl.parse_tl(
+        "testNumberVectors#00000004 ints:Vector<int> longs:Vector<long> i128s:Vector<int128> i256s:Vector<int256> = TestNumberVectors;",
+        177,
+        pyutl.TLSection.TYPES,
+    )
+    assert cls
+
+    obj = cls(ints=[1], longs=[(1 << 40) + 1], i128s=[(1 << 100) + 1], i256s=[(1 << 200) + 1])
+
+    with pytest.raises(TypeError):
+        obj.ints.append(2**31)
+    with pytest.raises(OverflowError):
+        obj.longs.append(2**63)
+    with pytest.raises(OverflowError):
+        obj.i128s.append(2**127)
+    with pytest.raises(OverflowError):
+        obj.i256s.append(2**255)
+
+    assert obj.ints[0] == 1
+    assert obj.longs[0] == (1 << 40) + 1
+    assert len(obj.ints) == 1
+    assert len(obj.longs) == 1
+    assert len(obj.i128s) == 1
+    assert len(obj.i256s) == 1

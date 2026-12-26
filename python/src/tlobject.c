@@ -230,13 +230,16 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 PyErr_Format(PyExc_TypeError, "expected object of type \"int\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
-            const int64_t num = PyLong_AsLong(item);
-            if(num > INT32_MAX || num < INT32_MIN) {
+            int overflow = 0;
+            const long long num = PyLong_AsLongLongAndOverflow(item, &overflow);
+            if(num == -1 && PyErr_Occurred())
+                return false;
+            if(overflow != 0 || num > INT32_MAX || num < INT32_MIN) {
                 PyErr_SetString(PyExc_TypeError, "number size exceeds 32 bits");
                 return false;
             }
             utl_Message_setInt32(self->message, field, (int32_t)num);
-            _UTL_LOG("Set field %d (%.*s) of object %p to int32 %d", (int)field->num, (int)field->name.size, field->name.data, self, (int)PyLong_AsLong(item));
+            _UTL_LOG("Set field %d (%.*s) of object %p to int32 %d", (int)field->num, (int)field->name.size, field->name.data, self, (int32_t)num);
             break;
         }
         case INT64: {
@@ -244,8 +247,11 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 PyErr_Format(PyExc_TypeError, "expected object of type \"int\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
-            utl_Message_setInt64(self->message, field, PyLong_AsLong(item));
-            _UTL_LOG("Set field %d (%.*s) of object %p to int64 %ld", (int)field->num, (int)field->name.size, field->name.data, self, (long)PyLong_AsLong(item));
+            const long long num = PyLong_AsLongLong(item);
+            if(num == -1 && PyErr_Occurred())
+                return false;
+            utl_Message_setInt64(self->message, field, (int64_t)num);
+            _UTL_LOG("Set field %d (%.*s) of object %p to int64 %lld", (int)field->num, (int)field->name.size, field->name.data, self, num);
             break;
         }
         case INT128: {
@@ -255,10 +261,13 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             }
             const utl_Int128 bytes = {{0}};
 #if PY_MINOR_VERSION < 13
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true) < 0)
 #else
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 16, true, true, true) < 0)
 #endif
+            {
+                return false;
+            }
             utl_Message_setInt128(self->message, field, bytes);
             _UTL_LOG("Set field %d (%.*s) of object %p to int128 %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
@@ -271,10 +280,13 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             }
             const utl_Int256 bytes = {{0}};
 #if PY_MINOR_VERSION < 13
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true) < 0)
 #else
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)bytes.value, 32, true, true, true) < 0)
 #endif
+            {
+                return false;
+            }
             utl_Message_setInt256(self->message, field, bytes);
             _UTL_LOG("Set field %d (%.*s) of object %p to int256 %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);

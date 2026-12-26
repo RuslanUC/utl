@@ -193,8 +193,15 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 PyErr_Format(PyExc_TypeError, "expected object of type \"int\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
-            const int32_t value = (int32_t)PyLong_AsLong(item);
-            index >= 0 ? utl_Vector_setInt32(vector, index, value) : utl_Vector_appendInt32(vector, value);
+            int overflow = 0;
+            const long long value = PyLong_AsLongLongAndOverflow(item, &overflow);
+            if(value == -1 && PyErr_Occurred())
+                return false;
+            if(overflow != 0 || value > INT32_MAX || value < INT32_MIN) {
+                PyErr_SetString(PyExc_TypeError, "number size exceeds 32 bits");
+                return false;
+            }
+            index >= 0 ? utl_Vector_setInt32(vector, index, (int32_t)value) : utl_Vector_appendInt32(vector, (int32_t)value);
             return true;
         }
         case INT64: {
@@ -202,8 +209,10 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 PyErr_Format(PyExc_TypeError, "expected object of type \"int\", got \"%s\"", Py_TYPE(item)->tp_name);
                 return false;
             }
-            const int64_t value = PyLong_AsLong(item);
-            index >= 0 ? utl_Vector_setInt64(vector, index, value) : utl_Vector_appendInt64(vector, value);
+            const long long value = PyLong_AsLongLong(item);
+            if(value == -1 && PyErr_Occurred())
+                return false;
+            index >= 0 ? utl_Vector_setInt64(vector, index, (int64_t)value) : utl_Vector_appendInt64(vector, (int64_t)value);
             return true;
         }
         case INT128: {
@@ -213,10 +222,13 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             }
             utl_Int128 result;
 #if PY_MINOR_VERSION < 13
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true) < 0)
 #else
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 16, true, true, true) < 0)
 #endif
+            {
+                return false;
+            }
             index >= 0 ? utl_Vector_setInt128(vector, index, result) : utl_Vector_appendInt128(vector, result);
             return true;
         }
@@ -227,10 +239,13 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
             }
             utl_Int256 result;
 #if PY_MINOR_VERSION < 13
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true) < 0)
 #else
-            _PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true, true);
+            if(_PyLong_AsByteArray((PyLongObject*)item, (uint8_t*)result.value, 32, true, true, true) < 0)
 #endif
+            {
+                return false;
+            }
             index >= 0 ? utl_Vector_setInt256(vector, index, result) : utl_Vector_appendInt256(vector, result);
             return true;
         }
