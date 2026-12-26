@@ -137,9 +137,9 @@ static int pyutl_module_init(PyObject* module) {
     state->tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
     state->tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
-    Py_CLEAR(pyutl_TLObjectType);
-    Py_CLEAR(pyutl_TLVectorType);
-    Py_CLEAR(pyutl_TLTypeType);
+    Py_XDECREF(pyutl_TLObjectType);
+    Py_XDECREF(pyutl_TLVectorType);
+    Py_XDECREF(pyutl_TLTypeType);
 
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
     if(!state->py_def_pool || PyModule_AddObjectRef(module, "def_pool", state->py_def_pool))
@@ -201,10 +201,12 @@ static void pyutl_module_free(void* module) {
 static struct PyModuleDef_Slot pyutl_module_slots[] = {
     {Py_mod_exec, pyutl_module_init},
 #if PY_VERSION_HEX >= 0x030D0000
-    {Py_mod_gil, Py_MOD_GIL_NOT_USED},
+    // TODO: support disabled gil
+    {Py_mod_gil, Py_MOD_GIL_USED},
 #endif
 #if PY_VERSION_HEX >= 0x030C0000
-    // TODO: support Py_mod_multiple_interpreters
+    // TODO: support multiple interpreters
+    {Py_mod_multiple_interpreters, Py_MOD_MULTIPLE_INTERPRETERS_NOT_SUPPORTED},
 #endif
     {0, NULL}
 };
