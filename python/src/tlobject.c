@@ -877,11 +877,7 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
         return NULL;
     }
 
-    Py_buffer* view = PyMemoryView_GET_BUFFER(memoryview);
-    if(!view) {
-        Py_XDECREF(memoryview);
-        return NULL;
-    }
+    const Py_buffer* view = PyMemoryView_GET_BUFFER(memoryview);
 
     size_t bytesio_position = 0;
     PyObject* bytesio_position_obj = PyObject_CallMethod(bio, "tell", NULL);
@@ -920,10 +916,7 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
         Py_XDECREF(memoryview);
     }
 
-    if(result) {
-        Py_XDECREF(PyObject_CallMethod(bio, "seek", "ki", read, 1)); // SEEK_CUR
-    }
-
+    Py_XDECREF(PyObject_CallMethod(bio, "seek", "ki", read, 1)); // SEEK_CUR
     return result;
 }
 
