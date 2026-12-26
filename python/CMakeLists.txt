@@ -1,5 +1,3 @@
-set(CMAKE_C_STANDARD 11)
-
 set(Python_FIND_STRATEGY LOCATION)
 if(NOT DEFINED Python3_ROOT_DIR)
     set(Python3_ROOT_DIR /usr)
@@ -14,8 +12,8 @@ add_library(pyutl SHARED
         src/tlobject.c
         src/tlvector.c
         src/pyutl.c)
-target_include_directories(pyutl PUBLIC include ${Python3_INCLUDE_DIRS})
-target_link_libraries(pyutl PUBLIC utl ${Python3_LIBRARIES})
+target_include_directories(pyutl PUBLIC include)
+target_link_libraries(pyutl PUBLIC utl Python3::Module)
 target_compile_definitions(pyutl PUBLIC PY_SSIZE_T_CLEAN)
 target_compile_options(pyutl PRIVATE -Wall -Wextra)
 set_target_properties(pyutl PROPERTIES PREFIX "")
@@ -26,7 +24,7 @@ endif ()
 
 install(TARGETS pyutl LIBRARY DESTINATION pyutl RUNTIME DESTINATION pyutl)
 
-if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_options(pyutl PUBLIC -O0)
 #    target_compile_options(pyutl PUBLIC -fPIC -fpermissive -fsanitize=address)
 #    target_link_options(pyutl PRIVATE -fsanitize=address)
