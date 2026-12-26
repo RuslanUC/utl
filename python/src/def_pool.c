@@ -42,14 +42,14 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
     pyutl_MessageDef* cached_def = (pyutl_MessageDef*)base_def_ptr;
     cached_def->type = PYUTL_CACHED_OBJECT;
     cached_def->python_cls = (PyTypeObject*)type;
-    cached_def->field_names_buf = (char*)(base_def_ptr + struct_size);
+    char* field_names_buf = (char*)(base_def_ptr + struct_size);
     cached_def->field_names = (char**)(base_def_ptr + struct_size + names_buf_size);
     cached_def->field_nums = (uint16_t*)(base_def_ptr + struct_size + names_buf_size + names_arr_size);
 
     size_t names_buf_offset = 0;
     for(size_t i = 0; i < message_def->fields_num; ++i) {
         const utl_StringView field_name = message_def->fields[i].name;
-        char* dst = cached_def->field_names_buf + names_buf_offset;
+        char* dst = field_names_buf + names_buf_offset;
         dst[field_name.size] = '\0';
         names_buf_offset += field_name.size + 1;
 

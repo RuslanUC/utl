@@ -64,7 +64,6 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def) {
     pyutl_MessageDef* cached_def = utl_Arena_alloc(&state->c_def_pool->arena, sizeof(pyutl_MessageDef));
     cached_def->type = PYUTL_CACHED_TYPE;
     cached_def->python_cls = (PyTypeObject*)new_type;
-    cached_def->field_names_buf = NULL;
     cached_def->field_names = NULL;
     cached_def->field_nums = NULL;
     hmput(state->defs_cache, (intptr_t)type_def, cached_def);
