@@ -629,6 +629,17 @@ def test_integer_vector_regular() -> None:
     obj.longs[0] = 2**60
     assert obj.longs[0] == 2**60
 
+    int64_max = 2**63 - 1
+    int64_min = -(2**63)
+    obj.longs.append(int64_max)
+    assert obj.longs[-1] == int64_max
+    obj.longs.append(int64_min)
+    assert obj.longs[-1] == int64_min
+
+    ro = pyutl.TLObject.read_bytes(obj.write(), read_only=True)
+    assert ro.longs[-2] == int64_max
+    assert ro.longs[-1] == int64_min
+
 
 def test_integer_vector_out_of_range() -> None:
     cls = pyutl.parse_tl(
