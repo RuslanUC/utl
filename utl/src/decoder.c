@@ -240,6 +240,7 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
                 utl_Status tmp_status = { .ok = true };
                 buf->pos += utl_decode(new_message, def_pool, buf->data + buf->pos, buf->size - buf->pos, &tmp_status);
                 if(!tmp_status.ok) {
+                    utl_Message_free(new_message);
                     if (status)
                         *status = tmp_status;
                     return false;
@@ -256,8 +257,10 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
                 if(!check_vector_size(new_size, field->sub.vector_def, buf, status))
                     return false;
                 utl_Vector* new_vector = utl_Vector_new(field->sub.vector_def, new_size);
-                if(!utl_decode_vector(new_vector, def_pool, field->sub.vector_def, buf, new_size, status))
+                if(!utl_decode_vector(new_vector, def_pool, field->sub.vector_def, buf, new_size, status)) {
+                    utl_Vector_free(new_vector);
                     return false;
+                }
                 utl_Vector_appendVector(vector, new_vector);
                 break;
             }
@@ -370,14 +373,15 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
 #endif
 
             utl_Message* new_message = utl_Message_new(new_def);
-            utl_Message_setMessage(message, field, new_message);
             utl_Status tmp_status = { .ok = true };
             buf->pos += utl_decode(new_message, def_pool, buf->data + buf->pos, buf->size - buf->pos, &tmp_status);
             if(!tmp_status.ok) {
+                utl_Message_free(new_message);
                 if (status)
                     *status = tmp_status;
                 return false;
             }
+            utl_Message_setMessage(message, field, new_message);
             break;
         }
         case VECTOR: {
@@ -389,9 +393,11 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
             if(!check_vector_size(size, field->sub.vector_def, buf, status))
                 return false;
             utl_Vector* vector = utl_Vector_new(field->sub.vector_def, size);
-            utl_Message_setVector(message, field, vector);
-            if(!utl_decode_vector(vector, def_pool, field->sub.vector_def, buf, size, status))
+            if(!utl_decode_vector(vector, def_pool, field->sub.vector_def, buf, size, status)) {
+                utl_Vector_free(vector);
                 return false;
+            }
+            utl_Message_setVector(message, field, vector);
             break;
         }
         case STATIC_FIELDS_END:

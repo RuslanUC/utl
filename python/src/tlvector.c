@@ -307,7 +307,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 utl_Message* old = utl_Vector_getMessage(vector, index);
                 // TODO: do a decref if userdata is not null?
                 if(old != NULL && old->userdata == NULL) {
-                    utl_Message_free(old);
+                    pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)old, false);
                 }
                 utl_Vector_setMessage(vector, index, message);
             } else {
@@ -333,7 +333,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
 
             for(int32_t i = 0; i < len; i++) {
                 if(!Py_TLVector_item_set(new_vector, PyList_GetItem(item, i), -1)) {
-                    utl_Vector_free(new_vector);
+                    pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)new_vector, false);
                     return false;
                 }
             }
@@ -342,7 +342,7 @@ bool Py_TLVector_item_set(utl_Vector* vector, PyObject* item, const int32_t inde
                 utl_Vector* old = utl_Vector_getVector(vector, index);
                 // TODO: do a decref if userdata is not null?
                 if(old != NULL && old->userdata == NULL) {
-                    utl_Vector_free(old);
+                    pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)old, false);
                 }
                 utl_Vector_setVector(vector, index, new_vector);
             } else {
@@ -478,13 +478,13 @@ static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t i
     if (self->vector->message_def->type == TLOBJECT && old_ref == NULL) {
         utl_Message* message = utl_Vector_getMessage(self->vector, index);
         if(message != NULL) {
-            utl_Message_free(message);
+            pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)message, false);
         }
     }
     else if(self->vector->message_def->type == VECTOR && old_ref == NULL) {
         utl_Vector* vector = utl_Vector_getVector(self->vector, index);
         if(vector != NULL) {
-            utl_Vector_free(vector);
+            pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)vector, false);
         }
     }
 

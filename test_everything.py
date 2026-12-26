@@ -1,3 +1,4 @@
+import gc
 import os
 from io import BytesIO
 from typing import cast, Optional
@@ -488,3 +489,18 @@ def test_vector_negative_length() -> None:
 
     with pytest.raises(ValueError):
         cls.deserialize_bytes(b'\x15\xc4\xb5\x1c\x02\x00\x00\x00\x01\x00\x00\x00')
+
+
+@pytest.mark.parametrize("read_only", [False, True])
+def test_failed_read_releases_bytesio_buffer(read_only: bool) -> None:
+    cls = pyutl.parse_tl("inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;", 177, pyutl.TLSection.TYPES)
+    assert cls
+
+    serialized = cls(user_id=123, access_hash=456).write()
+    bio = BytesIO(serialized[:10])
+
+    with pytest.raises((ValueError, TypeError)):
+        cls.read(bio)
+
+    # A leaked memoryview would keep the BytesIO buffer exported and make any resize fail with BufferError.
+    bio.write(b"x" * 4096)

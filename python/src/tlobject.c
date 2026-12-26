@@ -361,7 +361,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             utl_Message* old = utl_Message_swapMessage(self->message, field, message);
             // TODO: do a decref if userdata is not null?
             if(old != NULL && old->userdata == NULL) {
-                utl_Message_free(old);
+                pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)old, false);
             }
 
             _UTL_LOG("Set field %d (%.*s) of object %p to object %p", (int)field->num, (int)field->name.size, field->name.data, self, message);
@@ -385,7 +385,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             utl_Vector* vector = utl_Vector_new(def, len);
             for(ssize_t i = 0; i < len; i++) {
                 if(!Py_TLVector_item_set(vector, PyList_GetItem(item, i), -1)) {
-                    utl_Vector_free(vector);
+                    pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)vector, false);
                     return false;
                 }
             }
@@ -415,7 +415,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             utl_Vector* old = utl_Message_swapVector(self->message, field, vector);
             // TODO: do a decref if userdata is not null?
             if(old != NULL && old->userdata == NULL) {
-                utl_Vector_free(old);
+                pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)old, false);
             }
 
             _UTL_LOG("Set field %d (%.*s) of object %p to vector %p", (int)field->num, (int)field->name.size, field->name.data, self, vector);
@@ -833,6 +833,7 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
         utl_Status status;
         const size_t read = utl_decode(obj->message, state->c_def_pool, buf, buf_len, &status);
         if(!status.ok) {
+            Py_DECREF(obj);
             PyErr_Format(PyExc_ValueError, "Failed to read object: %s", status.message);
             return NULL;
         }
@@ -890,8 +891,10 @@ static PyObject* pyutl_internal_tlobject_read_bytesio(PyTypeObject* cls, PyObjec
 
     size_t read = 0;
     PyObject* result = Py_TLObject_read(cls, view->buf + bytesio_position, (int32_t)buf_len, &read, read_only, deserialize);
-    if(!result)
+    if(!result) {
+        Py_XDECREF(memoryview);
         return NULL;
+    }
 
     if(read_only) {
         const Py_TLObject* tl_result = (Py_TLObject*)result;
@@ -936,6 +939,7 @@ static PyObject* pyutl_internal_tlobject_read_bytes(PyTypeObject* cls, PyObject*
     if(result && read_only) {
         PyObject* bytes;
         if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O!|p", kwlist, &PyBytes_Type, &bytes, &read_only)) {
+            Py_DECREF(result);
             return NULL;
         }
 
