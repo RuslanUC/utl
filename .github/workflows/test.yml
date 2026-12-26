@@ -28,7 +28,7 @@ jobs:
           activate-environment: true
 
       - name: Install dependencies
-        run: uv sync --locked --all-extras --only-group test
+        run: uv sync --locked --only-group test
 
       - name: debug what uv installed
         run: |
