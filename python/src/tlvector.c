@@ -7,6 +7,7 @@
 #include "tlobject.h"
 #include "constants.h"
 #include "py_def_pool.h"
+#include "utils.h"
 
 static inline bool utl_tlvector_internal_is_bool(const Py_TLVector* self) {
     return (self->readonly ? self->ro_vector->message_def->type : self->vector->message_def->type) == FULL_BOOL;

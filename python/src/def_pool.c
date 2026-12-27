@@ -4,6 +4,7 @@
 #include "py_def_pool.h"
 #include "tlobject.h"
 #include "tltype.h"
+#include "utils.h"
 
 static void Py_DefPool_dealloc(PyObject* self) {
     utl_DefPool_free(((Py_DefPool*)self)->pool);
