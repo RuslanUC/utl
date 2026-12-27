@@ -56,6 +56,7 @@ static int pyutl_module_init(PyObject* module) {
 
     pyutl_ModuleState* state = PyModule_GetState(module);
     state->bytesio_type = NULL;
+
     state->message_def_key = PyUnicode_InternFromString("__message_def__");
     if(!state->message_def_key)
         goto failed;

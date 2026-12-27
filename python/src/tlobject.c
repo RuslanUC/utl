@@ -476,9 +476,10 @@ static PyObject* Py_TLObject_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), P
 }
 
 static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObject* kwargs) {
-    for(size_t i = 0; i < self->message->message_def->fields_num; ++i) {
-        utl_FieldDef field = self->message->message_def->fields[i];
-        if(field.type == FLAGS) {
+    const utl_MessageDef* def = self->message->message_def;
+    for(size_t i = 0; i < def->fields_num; ++i) {
+        const utl_FieldDef* field = &def->fields[i];
+        if(field->type == FLAGS) {
             continue;
         }
 
@@ -490,22 +491,22 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
         }
 
         if(!item) {
-            if(!field.flag_num) {
+            if(!field->flag_num) {
                 PyErr_SetString(PyExc_TypeError, "missing required keyword-only argument");
                 return -1;
             }
             continue;
         }
         if(Py_IsNone(item)) {
-            if(!field.flag_num) {
+            if(!field->flag_num) {
                 PyErr_SetString(PyExc_TypeError, "field is not optional");
                 return -1;
             }
-            utl_Message_clearField(self->message, &field, false);
+            utl_Message_clearField(self->message, field, false);
             continue;
         }
 
-        if(!Py_TLObject_setitem(self, &field, item)) {
+        if(!Py_TLObject_setitem(self, field, item)) {
             return -1;
         }
     }
