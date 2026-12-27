@@ -7,6 +7,7 @@
 #include "tltype.h"
 #include "constants.h"
 #include "stb_ds.h"
+#include "tlfield.h"
 
 static pyutl_ModuleState* pyutl_ModuleState_get(PyObject* module) {
     if(!module) {
@@ -47,6 +48,7 @@ static int pyutl_module_init(PyObject* module) {
     PyObject* pyutl_TLVectorType = NULL;
     PyObject* pyutl_TLVectorIterType = NULL;
     PyObject* pyutl_TLTypeType = NULL;
+    PyObject* pyutl_TLFieldDescriptorType = NULL;
     PyObject* collections = NULL;
     PyObject* seq = NULL;
     PyObject* seq_ret = NULL;
@@ -76,6 +78,10 @@ static int pyutl_module_init(PyObject* module) {
     }
     pyutl_TLTypeType = PyType_FromModuleAndSpec(module, &pyutl_TLTypeType_spec, NULL);
     if(!pyutl_TLTypeType) {
+        goto failed;
+    }
+    pyutl_TLFieldDescriptorType = PyType_FromModuleAndSpec(module, &pyutl_TLFieldDescriptorType_spec, NULL);
+    if(!pyutl_TLFieldDescriptorType) {
         goto failed;
     }
 
@@ -119,11 +125,13 @@ static int pyutl_module_init(PyObject* module) {
     state->tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
     state->tlvector_iter_type = (PyTypeObject*)pyutl_TLVectorIterType;
     state->tltype_type = (PyTypeObject*)pyutl_TLTypeType;
+    state->tlfield_type = (PyTypeObject*)pyutl_TLFieldDescriptorType;
 
     pyutl_TLObjectType = NULL;
     pyutl_TLVectorType = NULL;
     pyutl_TLVectorIterType = NULL;
     pyutl_TLTypeType = NULL;
+    pyutl_TLFieldDescriptorType = NULL;
 
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
     if(!state->py_def_pool || PyModule_AddObjectRef(module, "def_pool", state->py_def_pool))
@@ -164,6 +172,7 @@ failed:
     Py_XDECREF(pyutl_TLVectorType);
     Py_XDECREF(pyutl_TLVectorIterType);
     Py_XDECREF(pyutl_TLTypeType);
+    Py_XDECREF(pyutl_TLFieldDescriptorType);
     return -1;
 }
 
@@ -192,6 +201,7 @@ static void pyutl_module_free(void* module) {
     Py_CLEAR(state->tlvector_type);
     Py_CLEAR(state->tlvector_iter_type);
     Py_CLEAR(state->tltype_type);
+    Py_CLEAR(state->tlfield_type);
 }
 
 static struct PyModuleDef_Slot pyutl_module_slots[] = {

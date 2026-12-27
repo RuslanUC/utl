@@ -30,6 +30,7 @@ typedef struct pyutl_ModuleState {
     PyTypeObject* tlvector_type;
     PyTypeObject* tlvector_iter_type;
     PyTypeObject* tltype_type;
+    PyTypeObject* tlfield_type;
     PyObject* bytesio_type;
 } pyutl_ModuleState;
 

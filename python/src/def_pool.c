@@ -2,6 +2,7 @@
 #include "stb_ds.h"
 #include "pyutl.h"
 #include "py_def_pool.h"
+#include "tlfield.h"
 #include "tlobject.h"
 #include "tltype.h"
 #include "utils.h"
@@ -34,6 +35,11 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
     PyObject* type = Py_TLObject_createType(message_def, module);
     if(!type)
         return NULL;
+
+    if(Py_TLObject_addFieldDescriptors((PyTypeObject*)type, message_def, state->tlfield_type) < 0) {
+        Py_DECREF(type);
+        return NULL;
+    }
 
     const size_t struct_size = sizeof(pyutl_MessageDef);
     const size_t names_arr_size = sizeof(PyObject*) * message_def->fields_num;

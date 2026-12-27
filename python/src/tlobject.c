@@ -120,7 +120,7 @@ static PyObject* Py_TLObject_getitem_impl(Py_TLObject* self, const utl_FieldDef*
     return NULL;
 }
 
-static PyObject* Py_TLObject_getitem(Py_TLObject* self, const utl_FieldDef* field) {
+PyObject* Py_TLObject_getitem(Py_TLObject* self, const utl_FieldDef* field) {
     if(self->out_refs[field->num] != NULL) {
         PyObject* obj = self->out_refs[field->num];
         _UTL_LOG("Found field %d (%.*s) in refs cache: %p", (int)field->num, (int)field->name.size, field->name.data, obj);
@@ -528,24 +528,6 @@ static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* 
     return def->fields + PyLong_AS_LONG(field_num);
 }
 
-static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
-    const utl_FieldDef* field = Py_TLObject_field(self, attr);
-    if(!field) {
-        if(PyErr_Occurred())
-            return NULL;
-        _UTL_LOG("Failed to find field \"%s\"", PyUnicode_AsUTF8(attr));
-        return PyObject_GenericGetAttr((PyObject*)self, attr);
-    }
-
-    if(!(self->readonly ? utl_RoMessage_hasField(self->ro_message, field) : utl_Message_hasField(self->message, field))) {
-        if(field->type == BIT_BOOL)
-            Py_RETURN_FALSE;
-        Py_RETURN_NONE;
-    }
-
-    return Py_TLObject_getitem(self, field);
-}
-
 static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* value) {
     if(self->readonly) {
         PyErr_SetString(PyExc_AttributeError, "Object is read-only");
@@ -875,7 +857,6 @@ static PyType_Slot Py_TLObject_slots[] = {
     {Py_tp_hash, PyObject_HashNotImplemented},
     {Py_tp_methods, Py_TLObject_methods},
     {Py_tp_init, Py_TLObject_init},
-    {Py_tp_getattro, Py_TLObject_getattro},
     {Py_tp_setattro, Py_TLObject_setattro},
     {Py_tp_repr, Py_TLObject_repr},
     {Py_tp_str, Py_TLObject_repr},
