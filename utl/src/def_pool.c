@@ -14,6 +14,8 @@ typedef struct utl_NameTypeDefPair_s {
     utl_TypeDef* value;
 } utl_NameTypeDefPair;
 
+_Thread_local static char name_buf[256] = {0};
+
 utl_DefPool* utl_DefPool_new() {
     utl_DefPool* result = malloc(sizeof(utl_DefPool));
     result->arena = utl_Arena_new(512 * 1024);
@@ -51,27 +53,23 @@ void utl_DefPool_removeMessage(utl_DefPool* pool, const uint32_t tl_id) {
 }
 
 utl_TypeDef* utl_DefPool_getType(utl_DefPool* pool, const utl_StringView name) {
-    utl_Arena_state save = {0};
-    utl_Arena_save(&pool->arena, &save);
+    const utl_StringView name_nul = utl_StringView_clone_buf(name_buf, sizeof(name_buf), name);
+    if(!name_nul.data)
+        return NULL;
 
-    const utl_StringView tmp = utl_StringView_clone(&pool->arena, name);
-    const ptrdiff_t idx = shgeti(pool->types, tmp.data);
+    const ptrdiff_t idx = shgeti(pool->types, name_nul.data);
 
-    utl_Arena_restore(&pool->arena, save);
     if(idx >= 0)
         return pool->types[idx].value;
     return NULL;
 }
 
 bool utl_DefPool_hasType(utl_DefPool* pool, const utl_StringView name) {
-    utl_Arena_state save = {0};
-    utl_Arena_save(&pool->arena, &save);
+    const utl_StringView name_nul = utl_StringView_clone_buf(name_buf, sizeof(name_buf), name);
+    if(!name_nul.data)
+        return NULL;
 
-    const utl_StringView tmp = utl_StringView_clone(&pool->arena, name);
-    const int result = shgeti(pool->types, tmp.data) >= 0;
-
-    utl_Arena_restore(&pool->arena, save);
-    return result;
+    return shgeti(pool->types, name_nul.data) >= 0;
 }
 
 void utl_DefPool_addType(utl_DefPool* pool, utl_TypeDef* type) {
@@ -80,11 +78,9 @@ void utl_DefPool_addType(utl_DefPool* pool, utl_TypeDef* type) {
 }
 
 void utl_DefPool_removeType(utl_DefPool* pool, const utl_StringView name) {
-    utl_Arena_state save = {0};
-    utl_Arena_save(&pool->arena, &save);
+    const utl_StringView name_nul = utl_StringView_clone_buf(name_buf, sizeof(name_buf), name);
+    if(!name_nul.data)
+        return;
 
-    const utl_StringView tmp = utl_StringView_clone(&pool->arena, name);
-    (void)shdel(pool->types, tmp.data);
-
-    utl_Arena_restore(&pool->arena, save);
+    (void)shdel(pool->types, name_nul.data);
 }
