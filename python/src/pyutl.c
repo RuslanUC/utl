@@ -15,47 +15,20 @@ static pyutl_ModuleState* pyutl_ModuleState_get(PyObject* module) {
     return PyModule_GetState(module);
 }
 
-static PyObject* pyutl_parse_tl(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_parse((const Py_DefPool*)state->py_def_pool, args);
-}
+#define PYUTL_DEFPOOL_FORWARD(py_name, def_pool_name) \
+    static PyObject* pyutl_##py_name(PyObject* module, PyObject* args) { \
+        const pyutl_ModuleState* state = pyutl_ModuleState_get(module); \
+        if(!state) \
+            return NULL; \
+        return Py_DefPool_##def_pool_name((const Py_DefPool*)state->py_def_pool, args); \
+    }
 
-static PyObject* pyutl_has_type(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_has_type((const Py_DefPool*)state->py_def_pool, args);
-}
-
-static PyObject* pyutl_get_type(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_get_type((const Py_DefPool*)state->py_def_pool, args);
-}
-
-static PyObject* pyutl_create_type(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_create_type((const Py_DefPool*)state->py_def_pool, args);
-}
-
-static PyObject* pyutl_has_constructor(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_has_constructor((const Py_DefPool*)state->py_def_pool, args);
-}
-
-static PyObject* pyutl_get_constructor(PyObject* module, PyObject* args) {
-    const pyutl_ModuleState* state = pyutl_ModuleState_get(module);
-    if(!state)
-        return NULL;
-    return Py_DefPool_get_constructor((const Py_DefPool*)state->py_def_pool, args);
-}
+PYUTL_DEFPOOL_FORWARD(parse_tl, parse)
+PYUTL_DEFPOOL_FORWARD(has_type, has_type)
+PYUTL_DEFPOOL_FORWARD(get_type, get_type)
+PYUTL_DEFPOOL_FORWARD(create_type, create_type)
+PYUTL_DEFPOOL_FORWARD(has_constructor, has_constructor)
+PYUTL_DEFPOOL_FORWARD(get_constructor, get_constructor)
 
 static PyMethodDef method_table[] = {
     {"parse_tl", (PyCFunction)pyutl_parse_tl, METH_VARARGS, 0,},
