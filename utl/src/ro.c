@@ -3,8 +3,13 @@
 #include <string.h>
 
 #include "encoder.h"
+#include "constants.h"
 
-static bool skip_bytes(utl_DecodeBuf* buffer) {
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+#include "simdutf_c.h"
+#endif
+
+static bool skip_bytes(utl_DecodeBuf* buffer, const utl_FieldType field_type) {
     const int32_t remaining = buffer->size - buffer->pos;
     if (remaining < 4)
         return false;
@@ -13,6 +18,16 @@ static bool skip_bytes(utl_DecodeBuf* buffer) {
     const int32_t total = (int32_t)header.header + (int32_t)header.count + header.padding;
     if (remaining < total)
         return false;
+
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+    if(field_type == STRING) {
+        const simdutf_result utf_check = simdutf_validate_utf8_with_errors((char*)(buffer->data + buffer->pos + header.header), header.count);
+        if(utf_check.error != SIMDUTF_ERROR_SUCCESS) {
+            // TODO: report error
+            return false;
+        }
+    }
+#endif
 
     buffer->pos += total;
 
@@ -77,7 +92,7 @@ static bool skip_value(utl_DecodeBuf* buffer, utl_DefPool* def_pool, const utl_F
             return true;
         case BYTES:
         case STRING:
-            return skip_bytes(buffer);
+            return skip_bytes(buffer, field->type);
         case TLOBJECT:
             return skip_tlobject(buffer, def_pool, field->sub.type_def);
         case VECTOR:

@@ -11,6 +11,10 @@
 #include "string_pool.h"
 #include "constants.h"
 
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+#include "simdutf_c.h"
+#endif
+
 uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, const int32_t n) {
     if(buf->pos + n > buf->size)
         return NULL;
@@ -207,6 +211,17 @@ static bool utl_decode_vector(utl_Vector* vector, utl_DefPool* def_pool, const u
                         *status = tmp_status;
                     return false;
                 }
+
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+                if(field->type == STRING) {
+                    const simdutf_result utf_check = simdutf_validate_utf8_with_errors(bytes.data, bytes.size);
+                    if(utf_check.error != SIMDUTF_ERROR_SUCCESS) {
+                        utl_Status_format_error(status, "Invalid utf8 at position %zu: error %d", utf_check.count, utf_check.error);
+                        return false;
+                    }
+                }
+#endif
+
                 field->type == BYTES ? utl_Vector_appendBytes(vector, bytes) : utl_Vector_appendString(vector, bytes);
                 break;
             }
@@ -340,6 +355,17 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
                     *status = tmp_status;
                 return false;
             }
+
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+            if(field->type == STRING) {
+                const simdutf_result utf_check = simdutf_validate_utf8_with_errors(string.data, string.size);
+                if(utf_check.error != SIMDUTF_ERROR_SUCCESS) {
+                    utl_Status_format_error(status, "Invalid utf8 at position %zu: error %d", utf_check.count, utf_check.error);
+                    return false;
+                }
+            }
+#endif
+
             if(field->type == BYTES)
                 utl_Message_setBytes(message, field, string);
             else

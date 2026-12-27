@@ -19,3 +19,11 @@ typedef struct utl_Status {
             strncpy(_status->message, (MESSAGE), UTL_STATUS_MAX_MESSAGE_SIZE); \
         } \
     } while(0)
+
+#define utl_Status_format_error(STATUS, MESSAGE, ...) do { \
+        utl_Status* _status = (STATUS); \
+        if(_status) { \
+            _status->ok = false; \
+            snprintf(_status->message, UTL_STATUS_MAX_MESSAGE_SIZE, (MESSAGE), __VA_ARGS__); \
+        } \
+    } while(0)

@@ -5,6 +5,7 @@
 #include "tlobject.h"
 #include "tlvector.h"
 #include "tltype.h"
+#include "constants.h"
 #include "stb_ds.h"
 
 static pyutl_ModuleState* pyutl_ModuleState_get(PyObject* module) {
@@ -120,6 +121,13 @@ static int pyutl_module_init(PyObject* module) {
     state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
     state->defs_cache = NULL;
     Py_CLEAR(pyutl_DefPoolType);
+
+#if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
+    if (PyModule_AddObjectRef(module, "UTF_CHECKING_ENABLED", Py_True) < 0)
+#else
+    if (PyModule_AddObjectRef(module, "UTF_CHECKING_ENABLED", Py_False) < 0)
+#endif
+        goto failed;
 
 #ifdef GDB_CHECK_AVAILABLE
     {

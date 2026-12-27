@@ -20,7 +20,18 @@ add_library(utl STATIC
 target_include_directories(utl PUBLIC include)
 target_compile_options(utl PUBLIC -fPIC -Wall -Wextra)
 
+option(UTL_ENABLE_SIMDUTF "Build simdutf for utf8 validity checking" ON)
 option(UTL_BUILD_TESTS "Build uTL tests" ON)
+
+if(UTL_ENABLE_SIMDUTF)
+    enable_language(CXX)
+
+    target_sources(utl PRIVATE simdutf/simdutf.cpp simdutf/wrapper.cpp)
+    set_source_files_properties(simdutf/simdutf.cpp simdutf/wrapper.cpp PROPERTIES
+            COMPILE_OPTIONS "-nostdlib++;-fno-rtti;-fno-exceptions;-DSIMDUTF_NO_LIBCXX=1;-std=c++17")
+    target_include_directories(utl PRIVATE simdutf)
+    target_compile_definitions(utl PUBLIC UTL_HAVE_SIMDUTF)
+endif ()
 
 if(UTL_BUILD_TESTS)
     include(FetchContent)

@@ -696,7 +696,7 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
     if(read_only) {
         utl_RoMessage* message = utl_RoMessage_new(def, state->c_def_pool, buf, buf_len, bytes_read);
         if(!message) {
-            PyErr_SetString(PyExc_TypeError, "Failed to read object (TODO: exact error)"); // TODO
+            PyErr_SetString(PyExc_ValueError, "Failed to read object (TODO: exact error)"); // TODO
             return NULL;
         }
 

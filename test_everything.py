@@ -844,3 +844,22 @@ def test_nested_vector_ownership() -> None:
     obj_int = nestedVecIntHolder(things=[[1, 2], [3], []])
     assert repr(obj_int) == "nestedVecIntHolder(things=[[1, 2], [3], []])"
     assert nestedVecIntHolder.read_bytes(obj_int.write()) == obj_int
+
+
+@pytest.mark.skipif(not pyutl.UTF_CHECKING_ENABLED, reason="utf8 checking was not enabled")
+@pytest.mark.parametrize("readonly", [True, False])
+def test_utf8_checking_in_deserialization(readonly: bool) -> None:
+    bytesObj = pyutl.parse_tl("bytesObj#e5df0ac data:bytes = SomeObj;", 177, pyutl.TLSection.TYPES)
+    stringObj = pyutl.parse_tl("stringObj#16111d49 date:string = SomeObj;", 177, pyutl.TLSection.TYPES)
+
+    bytes_obj = bytesObj(data=b"\xf0\x90\x8c\xbc\xc3\x28\xa0\xa1\xf0\x28\x8c\xbc")
+    serialized = bytes_obj.write()[4:]
+
+    with pytest.raises(UnicodeDecodeError):
+        bytes_obj.data.decode("utf8")
+
+    assert bytesObj.deserialize_bytes(serialized, readonly).data == bytes_obj.data
+
+    with pytest.raises(ValueError, match="Failed to read" if readonly else "Invalid utf8"):
+        stringObj.deserialize_bytes(serialized, readonly)
+
