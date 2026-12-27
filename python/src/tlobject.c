@@ -66,7 +66,6 @@ static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldD
             }
 
             const utl_MessageDef* message_def = message->message_def;
-
             pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
@@ -157,7 +156,6 @@ static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_Field
             }
 
             const utl_MessageDef* message_def = message->message_def;
-
             pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
             if(!cached_def)
                 return NULL;
@@ -533,6 +531,7 @@ void Py_TLObject_init_message(Py_TLObject* self, utl_MessageDef* def, utl_Messag
         self->message = utl_Message_new(def);
 
     self->message->userdata = self;
+    self->cached_def = Py_DefPool_get_or_create_cached_def(self->message->message_def, PyType_GetModule(Py_TYPE(self)));
 
     self->out_refs = calloc(self->message->message_def->fields_num, sizeof(void*));
 }
@@ -541,6 +540,7 @@ void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message) {
     self->readonly = true;
     self->ro_message = message;
     self->ro_message->userdata = self;
+    self->cached_def = Py_DefPool_get_or_create_cached_def(self->ro_message->message_def, PyType_GetModule(Py_TYPE(self)));
 
     self->out_refs = calloc(self->ro_message->message_def->fields_num + 1, sizeof(void*));
 }
@@ -597,7 +597,7 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
 static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
     const utl_MessageDef* def = ((utl_MessageHeader*)self->message)->message_def;
 
-    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def, PyType_GetModule(Py_TYPE(self)));
+    pyutl_MessageDef* cached = self->cached_def;
     if(!cached)
         return NULL;
 
@@ -631,7 +631,7 @@ static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* val
     }
 
     const utl_MessageDef* def = self->message->message_def;
-    pyutl_MessageDef* cached = Py_DefPool_get_or_create_cached_def(def, PyType_GetModule(Py_TYPE(self)));
+    pyutl_MessageDef* cached = self->cached_def;
     if(!cached)
         return -1;
 
