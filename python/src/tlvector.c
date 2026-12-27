@@ -659,9 +659,9 @@ static PyType_Slot Py_TLVector_slots[] = {
 };
 
 PyType_Spec pyutl_TLVectorType_spec = {
-    "_pyutl.TLVector",
-    sizeof(Py_TLVector),
-    0,
-    Py_TPFLAGS_DEFAULT,
-    Py_TLVector_slots,
+    .name = "_pyutl.TLVector",
+    .basicsize = sizeof(Py_TLVector),
+    .itemsize = 0,
+    .flags = Py_TPFLAGS_DEFAULT,
+    .slots = Py_TLVector_slots,
 };

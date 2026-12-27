@@ -120,17 +120,17 @@ static int pyutl_module_init(PyObject* module) {
     state->tlvector_iter_type = (PyTypeObject*)pyutl_TLVectorIterType;
     state->tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
-    Py_XDECREF(pyutl_TLObjectType);
-    Py_XDECREF(pyutl_TLVectorType);
-    Py_XDECREF(pyutl_TLVectorIterType);
-    Py_XDECREF(pyutl_TLTypeType);
+    pyutl_TLObjectType = NULL;
+    pyutl_TLVectorType = NULL;
+    pyutl_TLVectorIterType = NULL;
+    pyutl_TLTypeType = NULL;
 
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
     if(!state->py_def_pool || PyModule_AddObjectRef(module, "def_pool", state->py_def_pool))
         goto failed;
     state->c_def_pool = ((Py_DefPool*)state->py_def_pool)->pool;
     state->defs_cache = NULL;
-    Py_CLEAR(pyutl_DefPoolType);
+    pyutl_DefPoolType = NULL;
 
 #if defined(UTL_HAVE_SIMDUTF) && UTL_ENABLE_UTF_CHECKING
     if (PyModule_AddObjectRef(module, "UTF_CHECKING_ENABLED", Py_True) < 0)
