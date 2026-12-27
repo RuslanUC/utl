@@ -823,3 +823,24 @@ def test_repr_vector() -> None:
 
     for _ in range(100):
         assert repr(obj.sizes) == "[1, 2, 3]"
+
+
+def test_nested_vector_ownership() -> None:
+    nestedVecThing = pyutl.parse_tl("nestedVecThing#0b000061 x:int = NestedVecThing;", 177, pyutl.TLSection.TYPES)
+    assert nestedVecThing
+    nestedVecHolder = pyutl.parse_tl("nestedVecHolder#0b000062 things:vector<vector<NestedVecThing>> = NestedVecHolder;", 177, pyutl.TLSection.TYPES)
+    assert nestedVecHolder
+    nestedVecIntHolder = pyutl.parse_tl("nestedVecIntHolder#0b000063 things:vector<vector<int>> = NestedVecIntHolder;", 177, pyutl.TLSection.TYPES)
+    assert nestedVecIntHolder
+
+    obj = nestedVecHolder(things=[[nestedVecThing(x=1), nestedVecThing(x=2)], [nestedVecThing(x=3)]])
+    assert repr(obj) == "nestedVecHolder(things=[[nestedVecThing(x=1), nestedVecThing(x=2)], [nestedVecThing(x=3)]])"
+    assert repr(obj.things) == "[[nestedVecThing(x=1), nestedVecThing(x=2)], [nestedVecThing(x=3)]]"
+    assert obj.things[0][1].x == 2
+
+    serialized = obj.write()
+    assert nestedVecHolder.read_bytes(serialized) == obj
+
+    obj_int = nestedVecIntHolder(things=[[1, 2], [3], []])
+    assert repr(obj_int) == "nestedVecIntHolder(things=[[1, 2], [3], []])"
+    assert nestedVecIntHolder.read_bytes(obj_int.write()) == obj_int
