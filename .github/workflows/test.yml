@@ -33,6 +33,9 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.python-version }}
           max-size: 100M
 
+      - name: Setup mold linker
+        uses: rui314/setup-mold@v1
+
       - name: Install dependencies
         run: uv sync --locked --only-group test
 
