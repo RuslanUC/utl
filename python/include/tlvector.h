@@ -23,6 +23,7 @@ bool Py_TLVector_item_set(PyTypeObject* cls, utl_Vector* vector, PyObject* item,
 void Py_TLVector_init_message(Py_TLVector* self, utl_Vector* vector);
 void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector);
 PyObject* Py_TLVector_createType(utl_MessageDefVector* message_def);
+void Py_TLVector_cache_refs(Py_TLVector* self);
 
 void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, bool is_readonly);
 PyObject* pyutl_tlvector_wrap(utl_VectorHeader* vector, bool readonly, PyObject* bytes, PyTypeObject* cls);

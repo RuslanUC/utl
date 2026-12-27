@@ -36,6 +36,43 @@ PyObject* pyutl_tlvector_wrap(utl_VectorHeader* vector, const bool readonly, PyO
     return (PyObject*)result;
 }
 
+void Py_TLVector_cache_refs(Py_TLVector* self) {
+    if(self->readonly)
+        return;
+
+    PyTypeObject* tlvector_type = Py_TYPE(self);
+    utl_Vector* vector = self->vector;
+    const utl_MessageDefVector def = *vector->message_def;
+    if(def.type != TLOBJECT && def.type != VECTOR)
+        return;
+
+    const int32_t size = utl_Vector_size(vector);
+    for(int32_t i = 0; i < size; ++i) {
+        if(self->out_refs[i] != NULL)
+            continue;
+
+        if(def.type == TLOBJECT) {
+            utl_Message* message = utl_Vector_getMessage(vector, i);
+            if(message == NULL || message->userdata == NULL)
+                continue;
+
+            Py_INCREF(message->userdata);
+            self->out_refs[i] = message->userdata;
+        } else {
+            utl_Vector* inner = utl_Vector_getVector(vector, i);
+            if(inner == NULL)
+                continue;
+
+            PyObject* wrapper = pyutl_tlvector_wrap((utl_VectorHeader*)inner, false, NULL, tlvector_type);
+            if(wrapper == NULL)
+                continue;
+
+            self->out_refs[i] = wrapper;
+            Py_TLVector_cache_refs((Py_TLVector*)wrapper);
+        }
+    }
+}
+
 #define PYUTL_TLVECTOR_GET(SELF, NAME, ...) \
     ((SELF)->readonly ? utl_RoVector_##NAME((SELF)->ro_vector, __VA_ARGS__) : utl_Vector_##NAME((SELF)->vector, __VA_ARGS__))
 

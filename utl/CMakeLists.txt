@@ -34,7 +34,7 @@ if(UTL_BUILD_TESTS)
 
     target_compile_definitions(unity PRIVATE UNITY_INCLUDE_DOUBLE)
 
-    foreach(test_name IN ITEMS parser encoding_decoding string_pool)
+    foreach(test_name IN ITEMS parser encoding_decoding string_pool def_pool)
         add_executable(test_${test_name}_exe tests/test_${test_name}.c)
         target_link_libraries(test_${test_name}_exe PRIVATE utl unity::framework)
         target_compile_definitions(test_${test_name}_exe PRIVATE UNITY_INCLUDE_DOUBLE)

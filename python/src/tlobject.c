@@ -312,23 +312,7 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
             Py_TLVector* result_vec = (Py_TLVector*)pyutl_tlvector_wrap((utl_VectorHeader*)vector, false, NULL, state->tlvector_type);
             PyObject* result_obj = (PyObject*)result_vec;
 
-            if(def->type == TLOBJECT) {
-                for(int32_t i = 0; i < len; i++) {
-                    const utl_Message* vec_item = utl_Vector_getMessage(vector, i);
-                    if(vec_item != NULL) {
-                        Py_XINCREF(vec_item->userdata);
-                        result_vec->out_refs[i] = vec_item->userdata;
-                    }
-                }
-            } else if(def->type == VECTOR) {
-                for(int32_t i = 0; i < len; i++) {
-                    const utl_Vector* vec_item = utl_Vector_getVector(vector, i);
-                    if(vec_item != NULL) {
-                        Py_XINCREF(vec_item->userdata);
-                        result_vec->out_refs[i] = vec_item->userdata;
-                    }
-                }
-            }
+            Py_TLVector_cache_refs(result_vec);
 
             utl_Vector* old = utl_Message_swapVector(self->message, field, vector);
             // TODO: do a decref if userdata is not null?
