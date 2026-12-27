@@ -887,3 +887,41 @@ def test_equals_early_out() -> None:
     p1 = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3], accuracy_radius=7)
     p2 = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3], accuracy_radius=7)
     assert p1 == p2
+
+
+def test_vector_remove() -> None:
+    photoSizeProgressive = pyutl.parse_tl("photoSizeProgressive#fa3efb95 type:string w:int h:int sizes:Vector<int> = PhotoSize;", 177, pyutl.TLSection.TYPES)
+    obj = photoSizeProgressive(type="test", w=1, h=2, sizes=[1, 2, 3, 4, 5])
+
+    del obj.sizes[1]
+    assert obj.sizes[0] == 1
+    assert obj.sizes[1] == 3
+    assert obj.sizes[2] == 4
+    assert obj.sizes[3] == 5
+    with pytest.raises(IndexError):
+        obj.sizes[4]
+
+    del obj.sizes[-1]
+    assert obj.sizes[0] == 1
+    assert obj.sizes[1] == 3
+    assert obj.sizes[2] == 4
+    with pytest.raises(IndexError):
+        obj.sizes[3]
+
+    obj.sizes.append(9)
+    assert obj.sizes[3] == 9
+
+    TestStrVec = pyutl.parse_tl("testStrVec#994234aa items:Vector<string> = TestStrVec;", 177, pyutl.TLSection.TYPES)
+    sv = TestStrVec(items=["a", "b", "c", "d"])
+    del sv.items[1]
+    assert sv.items[0] == "a"
+    assert sv.items[1] == "c"
+    assert sv.items[2] == "d"
+    with pytest.raises(IndexError):
+        sv.items[3]
+
+    sv.items.append("e")
+    assert sv.items[0] == "a"
+    assert sv.items[1] == "c"
+    assert sv.items[2] == "d"
+    assert sv.items[3] == "e"

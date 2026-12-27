@@ -461,20 +461,15 @@ static PyObject* Py_TLVector_sq_item(const Py_TLVector* self, const ssize_t inde
 static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t index, const bool self_is_bool) {
     const PyObject* old_ref = self_is_bool ? NULL : self->out_refs[index];
 
-    if (self->vector->message_def->type == TLOBJECT && old_ref == NULL) {
-        utl_Message* message = utl_Vector_getMessage(self->vector, index);
-        if(message != NULL) {
-            pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)message, false);
-        }
-    }
-    else if(self->vector->message_def->type == VECTOR && old_ref == NULL) {
-        utl_Vector* vector = utl_Vector_getVector(self->vector, index);
-        if(vector != NULL) {
-            pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)vector, false);
-        }
+    utl_Message* old_message = NULL;
+    utl_Vector* old_vector = NULL;
+    if(old_ref == NULL) {
+        if(self->vector->message_def->type == TLOBJECT)
+            old_message = utl_Vector_getMessage(self->vector, index);
+        else if(self->vector->message_def->type == VECTOR)
+            old_vector = utl_Vector_getVector(self->vector, index);
     }
 
-    Py_XDECREF(old_ref);
     utl_Vector_remove(self->vector, index);
 
     if(!self_is_bool) {
@@ -482,6 +477,13 @@ static void Py_TLVector_remove_at_index(const Py_TLVector* self, const int32_t i
         memcpy(self->out_refs + index, self->out_refs + index + 1, (new_size - index) * sizeof(void*));
         self->out_refs[new_size] = NULL;
     }
+
+    if(old_message != NULL)
+        pyutl_internal_tlobject_free_recursive((utl_MessageHeader*)old_message, false);
+    else if(old_vector != NULL)
+        pyutl_internal_tlvector_free_recursive((utl_VectorHeader*)old_vector, false);
+
+    Py_XDECREF((PyObject*)old_ref);
 }
 
 static int Py_TLVector_sq_setitem(const Py_TLVector* self, const ssize_t index_ssize, PyObject* value) {
