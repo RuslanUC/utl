@@ -27,6 +27,12 @@ jobs:
           save-cache: true
           activate-environment: true
 
+      - name: Setup Ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-${{ matrix.os }}-${{ matrix.python-version }}
+          max-size: 100M
+
       - name: Install dependencies
         run: uv sync --locked --only-group test
 
@@ -36,6 +42,8 @@ jobs:
           -DCMAKE_BUILD_TYPE=Debug
           -DPython3_ROOT_DIR=".venv"
           -DPython3_EXECUTABLE="$(uv run python -c 'import sys; print(sys.executable)')"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache 
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
         run: cmake --build build -j
