@@ -11,7 +11,8 @@ add_library(pyutl SHARED
         src/tltype.c
         src/tlobject.c
         src/tlvector.c
-        src/pyutl.c)
+        src/pyutl.c
+        src/utils.c)
 target_include_directories(pyutl PUBLIC include)
 target_link_libraries(pyutl PUBLIC utl Python3::Module)
 target_compile_definitions(pyutl PUBLIC PY_SSIZE_T_CLEAN)

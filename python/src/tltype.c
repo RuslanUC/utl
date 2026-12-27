@@ -3,6 +3,7 @@
 #include "tltype.h"
 
 #include "string_pool.h"
+#include "utils.h"
 
 
 static PyType_Slot Py_TLObject_slots[] = {
@@ -28,10 +29,7 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def, PyObject* module) {
     if(cached_def_idx >= 0)
         return (PyObject*)state->defs_cache[cached_def_idx].value->python_cls;
 
-    const size_t alloc_size = 7 + type_def->name.size;
-    utl_StringView name_view = utl_StringPool_alloc(alloc_size);
-    memcpy(name_view.data, "_pyutl.", 7);
-    memcpy(name_view.data + 7, type_def->name.data, type_def->name.size);
+    const utl_StringView name = pyutl_type_name((utl_StringView){ .data = NULL, .size = 0 }, type_def->name);
 
     PyType_Slot slots[] = {
         {Py_tp_base, state->tltype_type},
@@ -39,15 +37,15 @@ PyObject* Py_TLType_createType(utl_TypeDef* type_def, PyObject* module) {
     };
 
     PyType_Spec spec = {
-        name_view.data,
-        0,
-        0,
-        Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
-        slots,
+        .name = name.data,
+        .basicsize = 0,
+        .itemsize = 0,
+        .flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
+        .slots = slots,
     };
 
     PyObject* new_type = PyType_FromModuleAndSpec(module, &spec, NULL);
-    utl_StringPool_free(name_view);
+    utl_StringPool_free(name);
     if(!new_type) {
         return NULL;
     }

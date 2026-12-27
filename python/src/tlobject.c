@@ -7,6 +7,7 @@
 #include "logging.h"
 #include "py_def_pool.h"
 #include "string_pool.h"
+#include "utils.h"
 
 
 static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldDef* field) {
@@ -987,16 +988,7 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* mo
     const pyutl_ModuleState* state = PyModule_GetState(module);
     const utl_MessageDef* def = message_def;
 
-    const size_t ns_size = def->namespace_.size ? def->namespace_.size + 1 : 0;
-    
-    const size_t alloc_size = 7 + ns_size + def->name.size;
-    const utl_StringView name_view = utl_StringPool_alloc(alloc_size);
-    memcpy(name_view.data, "_pyutl.", 7);
-    if(def->namespace_.size) {
-        memcpy(name_view.data + 7, def->namespace_.data, def->namespace_.size);
-        name_view.data[7 + def->namespace_.size] = '.';
-    }
-    memcpy(name_view.data + 7 + ns_size, def->name.data, def->name.size);
+    const utl_StringView name = pyutl_type_name(def->namespace_, def->name);
 
     PyType_Slot slots[] = {
         {Py_tp_base, state->tlobject_type},
@@ -1005,15 +997,15 @@ PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* mo
     };
 
     PyType_Spec spec = {
-        name_view.data,
-        0,
-        0,
-        Py_TPFLAGS_DEFAULT,
-        slots,
+        .name = name.data,
+        .basicsize = 0,
+        .itemsize = 0,
+        .flags = Py_TPFLAGS_DEFAULT,
+        .slots = slots,
     };
 
     PyObject* new_type = PyType_FromModuleAndSpec(module, &spec, NULL);
-    utl_StringPool_free(name_view);
+    utl_StringPool_free(name);
     if(!new_type) {
         return 0;
     }
