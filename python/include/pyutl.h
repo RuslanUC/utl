@@ -10,9 +10,6 @@ typedef struct pyutl_MessageDef {
     } type;
 
     PyTypeObject* python_cls;
-
-    PyObject* field_index;
-    PyObject** field_names;
 } pyutl_MessageDef;
 
 typedef struct {

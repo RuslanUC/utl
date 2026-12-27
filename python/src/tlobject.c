@@ -7,6 +7,7 @@
 #include "logging.h"
 #include "py_def_pool.h"
 #include "string_pool.h"
+#include "tlfield.h"
 #include "utils.h"
 
 PyObject* pyutl_tlobject_wrap(utl_MessageHeader* message, const bool readonly, PyObject* bytes, PyTypeObject* cls) {
@@ -428,7 +429,6 @@ void Py_TLObject_init_message(Py_TLObject* self, utl_MessageDef* def, utl_Messag
         self->message = utl_Message_new(def);
 
     self->message->userdata = self;
-    self->cached_def = Py_DefPool_get_or_create_cached_def(self->message->message_def, PyType_GetModule(Py_TYPE(self)));
 
     self->out_refs = calloc(self->message->message_def->fields_num, sizeof(void*));
 }
@@ -437,7 +437,6 @@ void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message) {
     self->readonly = true;
     self->ro_message = message;
     self->ro_message->userdata = self;
-    self->cached_def = Py_DefPool_get_or_create_cached_def(self->ro_message->message_def, PyType_GetModule(Py_TYPE(self)));
 
     self->out_refs = calloc(self->ro_message->message_def->fields_num + 1, sizeof(void*));
 }
@@ -477,36 +476,58 @@ static PyObject* Py_TLObject_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), P
 
 static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObject* kwargs) {
     const utl_MessageDef* def = self->message->message_def;
-    for(size_t i = 0; i < def->fields_num; ++i) {
-        const utl_FieldDef* field = &def->fields[i];
+    PyTypeObject* type = Py_TYPE(self);
+    const pyutl_ModuleState* state = PyType_GetModuleState(type);
+    int required_given = 0;
+    int required = 0;
+
+    PyObject* key;
+    PyObject* value;
+    Py_ssize_t pos = 0;
+
+    if(kwargs == NULL)
+        goto end;
+
+    while(PyDict_Next(kwargs, &pos, &key, &value)) {
+        PyObject* attr = PyDict_GetItemWithError(type->tp_dict, key);
+        if(attr == NULL) {
+            if(PyErr_Occurred())
+                return -1;
+            PyErr_Format(PyExc_TypeError, "got an unexpected keyword argument: '%U'", key);
+            return -1;
+        }
+
+        if(!PyObject_TypeCheck(attr, state->tlfield_type))
+            continue;
+
+        const utl_FieldDef* field = ((Py_TLFieldDescriptor*)attr)->field;
         if(field->type == FLAGS) {
-            continue;
+            PyErr_Format(PyExc_TypeError, "got an unexpected keyword argument: '%U'", key);
+            return -1;
         }
 
-        PyObject* item = NULL;
-        if(kwargs != NULL) {
-            item = PyDict_GetItemWithError(kwargs, self->cached_def->field_names[i]);
-            if(item == NULL && PyErr_Occurred())
-                return -1;
-        }
-
-        if(!item) {
+        if(Py_IsNone(value)) {
             if(!field->flag_num) {
-                PyErr_SetString(PyExc_TypeError, "missing required keyword-only argument");
-                return -1;
-            }
-            continue;
-        }
-        if(Py_IsNone(item)) {
-            if(!field->flag_num) {
-                PyErr_SetString(PyExc_TypeError, "field is not optional");
+                PyErr_Format(PyExc_TypeError, "field '%I' is not optional, but got None", key);
                 return -1;
             }
             utl_Message_clearField(self->message, field, false);
             continue;
         }
 
-        if(!Py_TLObject_setitem(self, field, item)) {
+        if(!field->flag_num)
+            ++required_given;
+
+        if(!Py_TLObject_setitem(self, field, value))
+            return -1;
+    }
+
+end:
+    for(uint16_t i = 0; i < def->fields_num; ++i) {
+        const utl_FieldDef* field = &def->fields[i];
+        if(field->flag_num == 0 && field->type != FLAGS && ++required > required_given) {
+            // TODO: what argument
+            PyErr_SetString(PyExc_TypeError, "missing required keyword-only argument");
             return -1;
         }
     }

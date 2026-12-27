@@ -54,45 +54,10 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
     pyutl_MessageDef* cached_def = (pyutl_MessageDef*)base_def_ptr;
     cached_def->type = PYUTL_CACHED_OBJECT;
     cached_def->python_cls = (PyTypeObject*)type;
-    cached_def->field_index = PyDict_New();
-    cached_def->field_names = (PyObject**)(base_def_ptr + struct_size);
-
-    if(!cached_def->field_index)
-        goto failed;
-
-    for(size_t i = 0; i < message_def->fields_num; ++i) {
-        const utl_StringView field_name = message_def->fields[i].name;
-        PyObject* name_obj = PyUnicode_FromStringAndSize(field_name.data, (Py_ssize_t)field_name.size);
-        if(!name_obj)
-            goto failed;
-        PyUnicode_InternInPlace(&name_obj);
-
-        PyObject* num_obj = PyLong_FromSize_t(i);
-        if(!num_obj) {
-            Py_DECREF(name_obj);
-            goto failed;
-        }
-
-        const int set_item_res = PyDict_SetItem(cached_def->field_index, name_obj, num_obj);
-        Py_DECREF(num_obj);
-        if(set_item_res < 0) {
-            Py_DECREF(name_obj);
-            goto failed;
-        }
-
-        cached_def->field_names[i] = name_obj;
-        Py_DECREF(name_obj);
-    }
 
     hmput(state->defs_cache, (intptr_t)message_def, cached_def);
 
     return cached_def;
-
-failed:
-    Py_DECREF(cached_def->python_cls);
-    Py_XDECREF(cached_def->field_index);
-    free(cached_def);
-    return NULL;
 }
 
 PyObject* Py_DefPool_parse(const Py_DefPool* self, PyObject* args) {

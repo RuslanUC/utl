@@ -15,7 +15,6 @@ typedef struct Py_TLObject {
     // If object is read-only, then actual out_refs size is <number of message fields>+1,
     //  extra one for "bytes" object from which object was created
     PyObject** out_refs;
-    pyutl_MessageDef* cached_def;
     bool readonly;
 } Py_TLObject;
 
