@@ -14,7 +14,6 @@ typedef struct utl_RoVector {
 
     utl_DefPool* def_pool;
     int32_t elements_count;
-    uint32_t element_size;
     size_t size;
     uint8_t* data;
     int32_t* field_positions;

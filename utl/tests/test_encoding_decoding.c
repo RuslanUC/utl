@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <unity.h>
 #include "parser.h"
 #include "encoder.h"
@@ -291,6 +292,93 @@ void test_VectorBoolAppend() {
     utl_DefPool_free(pool);
 }
 
+void test_RoVectorStaticAccess() {
+    utl_DefPool* pool = utl_DefPool_new();
+    char line[] = "testRoStaticVec#00000001 values:Vector<int> tail:long = TestRoStaticVec;";
+    utl_MessageDef* message_def = utl_parse_line(pool, line, (uint32_t)strlen(line), NULL);
+    TEST_ASSERT_NOT_NULL(message_def);
+
+    utl_Message* message = utl_Message_new(message_def);
+    utl_Vector* vector = utl_Vector_new(message_def->fields[0].sub.vector_def, 0);
+    utl_Vector_appendInt32(vector, 10);
+    utl_Vector_appendInt32(vector, 20);
+    utl_Vector_appendInt32(vector, 30);
+    utl_Message_setVector(message, &message_def->fields[0], vector);
+    utl_Message_setInt64(message, &message_def->fields[1], 123456789123);
+
+    size_t written_bytes;
+    char* data = utl_encode(message, &written_bytes);
+
+    utl_RoMessage* ro_message = utl_RoMessage_new(message_def, pool, (uint8_t*)data + 4, (int32_t)written_bytes - 4, NULL);
+    TEST_ASSERT_NOT_NULL(ro_message);
+
+    utl_RoVector* ro_vector = utl_RoMessage_getVector(ro_message, &message_def->fields[0]);
+    TEST_ASSERT_NOT_NULL(ro_vector);
+    TEST_ASSERT_EQUAL_INT32(3, utl_RoVector_size(ro_vector));
+    TEST_ASSERT_EQUAL_INT32(10, utl_RoVector_getInt32(ro_vector, 0));
+    TEST_ASSERT_EQUAL_INT32(20, utl_RoVector_getInt32(ro_vector, 1));
+    TEST_ASSERT_EQUAL_INT32(30, utl_RoVector_getInt32(ro_vector, 2));
+    TEST_ASSERT_EQUAL_PTR(ro_vector->data, utl_RoVector_rawValue(ro_vector, 0));
+    TEST_ASSERT_EQUAL_PTR(ro_vector->data + 4, utl_RoVector_rawValue(ro_vector, 1));
+    TEST_ASSERT_EQUAL_PTR(ro_vector->data + 8, utl_RoVector_rawValue(ro_vector, 2));
+    TEST_ASSERT_NULL(utl_RoVector_rawValue(ro_vector, 3));
+
+    TEST_ASSERT_EQUAL_INT64(123456789123, utl_RoMessage_getInt64(ro_message, &message_def->fields[1]));
+
+    utl_RoVector_free(ro_vector);
+    utl_RoMessage_free(ro_message);
+    utl_Vector_free(vector);
+    utl_Message_free(message);
+    utl_DefPool_free(pool);
+    free(data);
+}
+
+void test_RoVectorVariableRawValue() {
+    utl_DefPool* pool = utl_DefPool_new();
+    char line[] = "testRoVarVec#00000002 values:Vector<string> tail:int = TestRoVarVec;";
+    utl_MessageDef* message_def = utl_parse_line(pool, line, (uint32_t)strlen(line), NULL);
+    TEST_ASSERT_NOT_NULL(message_def);
+
+    utl_Message* message = utl_Message_new(message_def);
+    utl_Vector* vector = utl_Vector_new(message_def->fields[0].sub.vector_def, 0);
+    utl_Vector_appendString(vector, test_small_string);
+    utl_Vector_appendString(vector, test_big_string);
+    utl_Message_setVector(message, &message_def->fields[0], vector);
+    utl_Message_setInt32(message, &message_def->fields[1], 42);
+
+    size_t written_bytes;
+    char* data = utl_encode(message, &written_bytes);
+
+    utl_RoMessage* ro_message = utl_RoMessage_new(message_def, pool, (uint8_t*)data + 4, (int32_t)written_bytes - 4, NULL);
+    TEST_ASSERT_NOT_NULL(ro_message);
+
+    utl_RoVector* ro_vector = utl_RoMessage_getVector(ro_message, &message_def->fields[0]);
+    TEST_ASSERT_NOT_NULL(ro_vector);
+
+    void* raw0 = utl_RoVector_rawValue(ro_vector, 0);
+    void* raw1 = utl_RoVector_rawValue(ro_vector, 1);
+    TEST_ASSERT_NOT_NULL(raw0);
+    TEST_ASSERT_NOT_NULL(raw1);
+    TEST_ASSERT_EQUAL_PTR(ro_vector->data, raw0);
+    TEST_ASSERT_TRUE((const uint8_t*)raw1 > (const uint8_t*)raw0);
+
+    const utl_StringView string0 = utl_RoVector_getString(ro_vector, 0);
+    const utl_StringView string1 = utl_RoVector_getString(ro_vector, 1);
+    TEST_ASSERT_EQUAL(test_small_string.size, string0.size);
+    TEST_ASSERT_EQUAL_STRING_LEN(test_small_string.data, string0.data, test_small_string.size);
+    TEST_ASSERT_EQUAL(test_big_string.size, string1.size);
+    TEST_ASSERT_EQUAL_STRING_LEN(test_big_string.data, string1.data, test_big_string.size);
+
+    TEST_ASSERT_EQUAL_INT32(42, utl_RoMessage_getInt32(ro_message, &message_def->fields[1]));
+
+    utl_RoVector_free(ro_vector);
+    utl_RoMessage_free(ro_message);
+    utl_Vector_free(vector);
+    utl_Message_free(message);
+    utl_DefPool_free(pool);
+    free(data);
+}
+
 int main() {
     UNITY_BEGIN();
 
@@ -304,6 +392,8 @@ int main() {
     RUN_TEST(test_MessageWithBitBoolEncode);
     RUN_TEST(test_MessageWithBitBoolDecode);
     RUN_TEST(test_VectorBoolAppend);
+    RUN_TEST(test_RoVectorStaticAccess);
+    RUN_TEST(test_RoVectorVariableRawValue);
     // TODO: tests with vectors and nested objects
 
     return UNITY_END();

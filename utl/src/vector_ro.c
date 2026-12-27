@@ -9,16 +9,11 @@
 #include "builtins.h"
 #include "string_pool.h"
 
-static const size_t static_sizes[STATIC_FIELDS_END] = {
-    /* INT32 */ 4,
-    /* FLAGS */ 4,
-    /* INT64 */ 8,
-    /* INT128 */ 16,
-    /* INT256 */ 32,
-    /* DOUBLE */ 8,
-    /* FULL_BOOL */ 4,
-    /* BIT_BOOL */ 0,
-};
+static int32_t ro_vector_pos(const utl_RoVector* vector, const int32_t index) {
+    if (vector->field_positions)
+        return vector->field_positions[index];
+    return vector->message_def->element_size * index;
+}
 
 utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, int32_t elements_count) {
     const bool const_element_size = message_def->type < STATIC_FIELDS_END;
@@ -31,7 +26,6 @@ utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* d
     vector->elements_count = elements_count;
     vector->size = size;
     vector->field_positions = const_element_size ? NULL : (int32_t*)(vector + 1);
-    vector->element_size = const_element_size ? static_sizes[message_def->type] : 0;
 
     utl_DecodeBuf buffer = {
         .data = data,
@@ -56,7 +50,10 @@ void* utl_RoVector_rawValue(const utl_RoVector* vector, const int32_t index) {
         return 0;
     }
 
-    return vector->data + vector->message_def->element_size * index;
+    const int32_t pos = ro_vector_pos(vector, index);
+    if(pos < 0)
+        return NULL;
+    return vector->data + pos;
 }
 
 inline int32_t utl_RoVector_size(const utl_RoVector* vector) {
@@ -70,9 +67,9 @@ bool utl_RoVector_equals(const utl_RoVector* a, const utl_RoVector* b) {
         return false;
     if (a->message_def == NULL || b->message_def == NULL)
         return false;
-    if (a->message_def != NULL && a->message_def->type != b->message_def->type)
+    if (a->message_def->type != b->message_def->type)
         return false;
-    if (a->message_def != NULL && a->message_def->type == TLOBJECT && a->message_def->sub.type_def != b->message_def->sub.type_def)
+    if (a->message_def->type == TLOBJECT && a->message_def->sub.type_def != b->message_def->sub.type_def)
         return false;
 
     return !memcmp(a->data, b->data, a->size);
@@ -82,7 +79,7 @@ int32_t utl_RoVector_getInt32(const utl_RoVector* vector, const int32_t index) {
     if (vector->message_def->type != INT32 || index >= vector->elements_count)
         return 0;
 
-    const int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;
+    const int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -93,7 +90,7 @@ int64_t utl_RoVector_getInt64(const utl_RoVector* vector, const int32_t index) {
     if (vector->message_def->type != INT64 || index >= vector->elements_count)
         return 0;
 
-    const ssize_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;;
+    const ssize_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -105,7 +102,7 @@ utl_Int128 utl_RoVector_getInt128(const utl_RoVector* vector, const int32_t inde
     if (vector->message_def->type != INT128 || index >= vector->elements_count)
         return empty_result;
 
-    const int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;
+    const int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return empty_result;
 
@@ -117,7 +114,7 @@ utl_Int256 utl_RoVector_getInt256(const utl_RoVector* vector, const int32_t inde
     if (vector->message_def->type != INT256 || index >= vector->elements_count)
         return empty_result;
 
-    const int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;;
+    const int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return empty_result;
 
@@ -128,7 +125,7 @@ double utl_RoVector_getDouble(const utl_RoVector* vector, const int32_t index) {
     if (vector->message_def->type != DOUBLE || index >= vector->elements_count)
         return 0;
 
-    const int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;;
+    const int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -139,7 +136,7 @@ bool utl_RoVector_getBool(const utl_RoVector* vector, const int32_t index) {
     if (vector->message_def->type != FULL_BOOL || index >= vector->elements_count)
         return 0;
 
-    const int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;
+    const int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -152,7 +149,7 @@ utl_StringView utl_RoVector_getBytes_internal(const utl_RoVector* vector, const 
     if (vector->message_def->type != check_type || index >= vector->elements_count)
         return empty;
 
-    int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;
+    int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return empty;
 
@@ -177,7 +174,7 @@ utl_RoMessage* utl_RoVector_getMessage(const utl_RoVector* vector, const int32_t
     if (vector->message_def->type != TLOBJECT || index >= vector->elements_count)
         return 0;
 
-    int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;;
+    int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -185,7 +182,7 @@ utl_RoMessage* utl_RoVector_getMessage(const utl_RoVector* vector, const int32_t
     if(index == vector->elements_count - 1)
         size = vector->size - pos;
     else
-        size = vector->field_positions[index + 1] - pos;
+        size = ro_vector_pos(vector, index + 1) - pos;
 
     const uint32_t tl_id = *(uint32_t*)(vector->data + pos);
     pos += 4;
@@ -201,7 +198,7 @@ utl_RoVector* utl_RoVector_getVector(const utl_RoVector* vector, const int32_t i
     if (vector->message_def->type != VECTOR || index >= vector->elements_count)
         return 0;
 
-    int32_t pos = vector->field_positions ? vector->field_positions[index] : (int32_t)vector->element_size * index;;
+    int32_t pos = ro_vector_pos(vector, index);
     if(pos < 0)
         return 0;
 
@@ -209,7 +206,7 @@ utl_RoVector* utl_RoVector_getVector(const utl_RoVector* vector, const int32_t i
     if(index == vector->elements_count - 1)
         size = vector->size - pos;
     else
-        size = vector->field_positions[index + 1] - pos;
+        size = ro_vector_pos(vector, index + 1) - pos;
 
     pos += 4;
     const int32_t elements_count = *(int32_t*)(vector->data + pos);

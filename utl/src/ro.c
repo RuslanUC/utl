@@ -1,4 +1,7 @@
 #include "ro.h"
+
+#include <string.h>
+
 #include "encoder.h"
 
 static bool skip_bytes(utl_DecodeBuf* buffer) {
@@ -17,10 +20,11 @@ static bool skip_bytes(utl_DecodeBuf* buffer) {
 }
 
 static bool skip_tlobject(utl_DecodeBuf* buffer, utl_DefPool* def_pool, utl_TypeDef* type) {
-    if (!utl_DecodeBuf_read_with_oef_check(buffer, 4))
+    const uint8_t* ptr = utl_DecodeBuf_read_with_oef_check(buffer, 4);
+    if (!ptr)
         return false;
-    buffer->pos -= 4;
-    const uint32_t tl_id = utl_decode_uint32(buffer);
+    uint32_t tl_id;
+    memcpy(&tl_id, ptr, sizeof(tl_id));
     utl_MessageDef* new_def = utl_DefPool_getMessage(def_pool, tl_id);
     if (!new_def)
         return false;
@@ -33,92 +37,116 @@ static bool skip_tlobject(utl_DecodeBuf* buffer, utl_DefPool* def_pool, utl_Type
 }
 
 static bool skip_vector(utl_DecodeBuf* buffer, utl_DefPool* def_pool, utl_MessageDefVector* vector_def) {
-    if (!utl_DecodeBuf_read_with_oef_check(buffer, 8))
+    const uint8_t* ptr = utl_DecodeBuf_read_with_oef_check(buffer, 8);
+    if (!ptr)
         return false;
-    buffer->pos -= 8;
-    if (utl_decode_uint32(buffer) != VECTOR_CONSTR)
+    uint32_t constr;
+    int32_t size;
+    memcpy(&constr, ptr, sizeof(constr));
+    memcpy(&size, ptr + 4, sizeof(size));
+    if (constr != VECTOR_CONSTR)
         return false;
-    const int32_t size = utl_decode_int32(buffer);
     if (!utl_RoVector_get_positions(vector_def, def_pool, buffer, size, NULL))
         return false;
 
     return true;
 }
 
+static bool skip_value(utl_DecodeBuf* buffer, utl_DefPool* def_pool, const utl_FieldDef* field, uint32_t* flags) {
+    switch (field->type) {
+        case FLAGS: {
+            const uint8_t* ptr = utl_DecodeBuf_read_with_oef_check(buffer, 4);
+            if (!ptr)
+                return false;
+            if (flags)
+                memcpy(flags, ptr, sizeof(*flags));
+            return true;
+        }
+
+        case INT32:
+        case FULL_BOOL:
+            return utl_DecodeBuf_read_with_oef_check(buffer, 4) != NULL;
+        case INT64:
+        case DOUBLE:
+            return utl_DecodeBuf_read_with_oef_check(buffer, 8) != NULL;
+        case INT128:
+            return utl_DecodeBuf_read_with_oef_check(buffer, 16) != NULL;
+        case INT256:
+            return utl_DecodeBuf_read_with_oef_check(buffer, 32) != NULL;
+        case BIT_BOOL:
+            return true;
+        case BYTES:
+        case STRING:
+            return skip_bytes(buffer);
+        case TLOBJECT:
+            return skip_tlobject(buffer, def_pool, field->sub.type_def);
+        case VECTOR:
+            return skip_vector(buffer, def_pool, field->sub.vector_def);
+
+        case STATIC_FIELDS_END:
+        case ALL_FIELDS_END:
+        default:
+            return false;
+    }
+}
+
 bool utl_RoVector_get_positions(utl_MessageDefVector* def, utl_DefPool* def_pool, utl_DecodeBuf* buffer, int32_t elements_count, int32_t* positions) {
-    const size_t buffer_start = buffer->pos;
+    const int32_t buffer_start = buffer->pos;
+
+    if (def->type < STATIC_FIELDS_END) {
+        if (elements_count < 0)
+            return false;
+
+        const int64_t total_size = (int64_t)elements_count * def->element_size;
+        if (total_size > buffer->size - buffer->pos)
+            return false;
+
+        if (positions) {
+            for (int32_t i = 0; i < elements_count; i++)
+                positions[i] = def->element_size * i;
+        }
+
+        buffer->pos += (int32_t)total_size;
+        return true;
+    }
 
     for(int32_t i = 0; i < elements_count; i++) {
         if(positions)
             positions[i] = buffer->pos - buffer_start;
 
-        switch (def->type) {
-            case FLAGS:
-            case BIT_BOOL: {
-                break;
-            }
-
-            case INT32:
-            case FULL_BOOL: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 4))
-                    return false;
-                break;
-            }
-            case INT64:
-            case DOUBLE: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 8))
-                    return false;
-                break;
-            }
-            case INT128: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 16))
-                    return false;
-                break;
-            }
-            case INT256: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 32))
-                    return false;
-                break;
-            }
-            case BYTES:
-            case STRING: {
-                if(!skip_bytes(buffer))
-                    return false;
-                break;
-            }
-            case TLOBJECT: {
-                if(!skip_tlobject(buffer, def_pool, def->sub.type_def))
-                    return false;
-                break;
-            }
-            case VECTOR: {
-                if(!skip_vector(buffer, def_pool, def->sub.vector_def))
-                    return false;
-                break;
-            }
-
-            // Must be unreachable
-            case STATIC_FIELDS_END:
-            case ALL_FIELDS_END: return false;
-        }
+        if (!skip_value(buffer, def_pool, (const utl_FieldDef*)def, NULL))
+            return false;
     }
 
     return true;
 }
 
 bool utl_RoMessage_get_positions(utl_MessageDef* def, utl_DefPool* def_pool, utl_DecodeBuf* buffer, int32_t* positions) {
-    const size_t buffer_start = buffer->pos;
+    if (def->fully_static) {
+        if (!utl_DecodeBuf_read_with_oef_check(buffer, (int32_t)def->size))
+            return false;
+
+        if (positions) {
+            for (int i = 0; i < def->fields_num; i++)
+                positions[i] = def->fields[i].offset;
+        }
+
+        return true;
+    }
+
+    const int32_t buffer_start = buffer->pos;
     uint32_t flags_fields[4] = {0};
     size_t flags_num = 0;
 
     for (int i = 0; i < def->fields_num; i++) {
-        const utl_FieldDef field = def->fields[i];
+        const utl_FieldDef* field = def->fields + i;
+        uint32_t flags = 0;
 
-        if (field.flag_num && field.type != FLAGS) {
-            const uint8_t flag_bit = field.flag_info;
-            const uint32_t flags = flags_fields[field.flag_num - 1];
-            const bool field_present = (flags & (1 << flag_bit)) != 0;
-            if (field.type == BIT_BOOL && positions != NULL)
+        if (field->flag_num && field->type != FLAGS) {
+            const uint8_t flag_bit = field->flag_info;
+            const uint32_t flags_value = flags_fields[field->flag_num - 1];
+            const bool field_present = (flags_value & (1 << flag_bit)) != 0;
+            if (field->type == BIT_BOOL && positions != NULL)
                 positions[i] = -1;
             if (!field_present) {
                 if (positions != NULL)
@@ -130,58 +158,10 @@ bool utl_RoMessage_get_positions(utl_MessageDef* def, utl_DefPool* def_pool, utl
         if (positions != NULL)
             positions[i] = buffer->pos - buffer_start;
 
-        switch (field.type) {
-            case FLAGS:
-            case INT32:
-            case FULL_BOOL: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 4))
-                    return false;
-                if (field.type == FLAGS) {
-                    buffer->pos -= 4;
-                    flags_fields[flags_num++] = utl_decode_int32(buffer);
-                }
-                break;
-            }
-            case INT64:
-            case DOUBLE: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 8))
-                    return false;
-                break;
-            }
-            case INT128: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 16))
-                    return false;
-                break;
-            }
-            case INT256: {
-                if (!utl_DecodeBuf_read_with_oef_check(buffer, 32))
-                    return false;
-                break;
-            }
-            case BIT_BOOL: {
-                break;
-            }
-            case BYTES:
-            case STRING: {
-                if(!skip_bytes(buffer))
-                    return false;
-                break;
-            }
-            case TLOBJECT: {
-                if(!skip_tlobject(buffer, def_pool, field.sub.type_def))
-                    return false;
-                break;
-            }
-            case VECTOR: {
-                if(!skip_vector(buffer, def_pool, field.sub.vector_def))
-                    return false;
-                break;
-            }
-
-            // Must be unreachable
-            case STATIC_FIELDS_END:
-            case ALL_FIELDS_END: return false;
-        }
+        if (!skip_value(buffer, def_pool, field, field->type == FLAGS ? &flags : NULL))
+            return false;
+        if (field->type == FLAGS)
+            flags_fields[flags_num++] = flags;
     }
 
     return true;
