@@ -18,10 +18,6 @@ static PyObject* Py_DefPool_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), Py
     return self;
 }
 
-static inline int qsort_strcmp(const void* a, const void* b) {
-    return strcmp(*(const char**)a, *(const char**)b);
-}
-
 // TODO: check that ->type is PYUTL_CACHED_OBJECT or PYUTL_CACHED_TYPE in callers of this function
 pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* message_def, PyObject* module) {
     pyutl_ModuleState* state = PyModule_GetState(module);
@@ -40,14 +36,9 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
         return NULL;
 
     const size_t struct_size = sizeof(pyutl_MessageDef);
-    const size_t names_arr_size = sizeof(char*) * message_def->fields_num;
-    const size_t nums_arr_size = sizeof(uint16_t) * message_def->fields_num;
-    size_t names_buf_size = 0;
+    const size_t names_arr_size = sizeof(PyObject*) * message_def->fields_num;
 
-    for(size_t i = 0; i < message_def->fields_num; ++i)
-        names_buf_size += message_def->fields[i].name.size + 1;
-
-    uint8_t* base_def_ptr = malloc(struct_size + names_buf_size + names_arr_size + nums_arr_size);
+    uint8_t* base_def_ptr = malloc(struct_size + names_arr_size);
     if(!base_def_ptr) {
         Py_DECREF(type);
         PyErr_NoMemory();
@@ -57,55 +48,45 @@ pyutl_MessageDef* Py_DefPool_get_or_create_cached_def(const utl_MessageDef* mess
     pyutl_MessageDef* cached_def = (pyutl_MessageDef*)base_def_ptr;
     cached_def->type = PYUTL_CACHED_OBJECT;
     cached_def->python_cls = (PyTypeObject*)type;
-    char* field_names_buf = (char*)(base_def_ptr + struct_size);
-    cached_def->field_names = (char**)(base_def_ptr + struct_size + names_buf_size);
-    cached_def->field_nums = (uint16_t*)(base_def_ptr + struct_size + names_buf_size + names_arr_size);
+    cached_def->field_index = PyDict_New();
+    cached_def->field_names = (PyObject**)(base_def_ptr + struct_size);
 
-    size_t names_buf_offset = 0;
-    for(size_t i = 0; i < message_def->fields_num; ++i) {
-        const utl_StringView field_name = message_def->fields[i].name;
-        char* dst = field_names_buf + names_buf_offset;
-        dst[field_name.size] = '\0';
-        names_buf_offset += field_name.size + 1;
-
-        memcpy(dst, field_name.data, field_name.size);
-        cached_def->field_names[i] = dst;
-    }
-
-    // @formatter:off
-    _UTL_LOG("->field_names before sorting:");
-    _UTL_LOG_INCIND();
-        for(size_t i = 0; i < message_def->fields_num; ++i)
-            _UTL_LOG("[%zu]: \"%s\"", i, cached_def->field_names[i]);
-    _UTL_LOG_DECIND();
-    // @formatter:on
-
-    qsort(cached_def->field_names, message_def->fields_num, sizeof(char*), qsort_strcmp);
-
-    // @formatter:off
-    _UTL_LOG("->field_names after sorting:");
-    _UTL_LOG_INCIND();
-        for(size_t i = 0; i < message_def->fields_num; ++i)
-            _UTL_LOG("[%zu]: \"%s\"", i, cached_def->field_names[i]);
-    _UTL_LOG_DECIND();
-    // @formatter:on
+    if(!cached_def->field_index)
+        goto failed;
 
     for(size_t i = 0; i < message_def->fields_num; ++i) {
         const utl_StringView field_name = message_def->fields[i].name;
-        const int index = binary_search_str(cached_def->field_names, message_def->fields_num, field_name.data, field_name.size);
-        if(index < 0) {
-            _UTL_LOG("Failed field look up: \"%.*s\"", (int)field_name.size, field_name.data);
-            Py_DECREF(cached_def->python_cls);
-            free(cached_def);
-            PyErr_SetString(PyExc_RuntimeError, "Failed to look up just inserted field name inside pyutl_MessageDef.");
-            return NULL;
+        PyObject* name_obj = PyUnicode_FromStringAndSize(field_name.data, (Py_ssize_t)field_name.size);
+        if(!name_obj)
+            goto failed;
+        PyUnicode_InternInPlace(&name_obj);
+
+        PyObject* num_obj = PyLong_FromSize_t(i);
+        if(!num_obj) {
+            Py_DECREF(name_obj);
+            goto failed;
         }
-        cached_def->field_nums[index] = i;
+
+        const int set_item_res = PyDict_SetItem(cached_def->field_index, name_obj, num_obj);
+        Py_DECREF(num_obj);
+        if(set_item_res < 0) {
+            Py_DECREF(name_obj);
+            goto failed;
+        }
+
+        cached_def->field_names[i] = name_obj;
+        Py_DECREF(name_obj);
     }
 
     hmput(state->defs_cache, (intptr_t)message_def, cached_def);
 
     return cached_def;
+
+failed:
+    Py_DECREF(cached_def->python_cls);
+    Py_XDECREF(cached_def->field_index);
+    free(cached_def);
+    return NULL;
 }
 
 PyObject* Py_DefPool_parse(const Py_DefPool* self, PyObject* args) {

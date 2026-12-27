@@ -11,8 +11,8 @@ typedef struct pyutl_MessageDef {
 
     PyTypeObject* python_cls;
 
-    char** field_names;
-    uint16_t* field_nums;
+    PyObject* field_index;
+    PyObject** field_names;
 } pyutl_MessageDef;
 
 typedef struct {

@@ -482,7 +482,12 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
             continue;
         }
 
-        PyObject* item = kwargs ? PyDict_GetItemString(kwargs, field.name.data) : kwargs;
+        PyObject* item = NULL;
+        if(kwargs != NULL) {
+            item = PyDict_GetItemWithError(kwargs, self->cached_def->field_names[i]);
+            if(item == NULL && PyErr_Occurred())
+                return -1;
+        }
 
         if(!item) {
             if(!field.flag_num) {
@@ -508,7 +513,7 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
     return 0;
 }
 
-static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* attr, const char** name, ssize_t* name_len) {
+static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* attr) {
     const utl_MessageDef* def = self->message_hdr->message_def;
     const pyutl_MessageDef* cached = self->cached_def;
     if(cached == NULL) {
@@ -516,29 +521,19 @@ static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* 
         return NULL;
     }
 
-    ssize_t len;
-    const char* buf = PyUnicode_AsUTF8AndSize(attr, &len);
-    if(buf == NULL)
+    PyObject* field_num = PyDict_GetItemWithError(cached->field_index, attr);
+    if(field_num == NULL)
         return NULL;
 
-    *name = buf;
-    *name_len = len;
-
-    const int field_index = binary_search_str(cached->field_names, def->fields_num, buf, len);
-    if(field_index < 0)
-        return NULL;
-
-    return def->fields + cached->field_nums[field_index];
+    return def->fields + PyLong_AS_LONG(field_num);
 }
 
 static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
-    ssize_t len = 0;
-    const char* buf = NULL;
-    const utl_FieldDef* field = Py_TLObject_field(self, attr, &buf, &len);
+    const utl_FieldDef* field = Py_TLObject_field(self, attr);
     if(!field) {
         if(PyErr_Occurred())
             return NULL;
-        _UTL_LOG("Failed to find field \"%.*s\"", (int)len, buf);
+        _UTL_LOG("Failed to find field \"%s\"", PyUnicode_AsUTF8(attr));
         return PyObject_GenericGetAttr((PyObject*)self, attr);
     }
 
@@ -557,13 +552,11 @@ static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* val
         return -1;
     }
 
-    ssize_t len = 0;
-    const char* buf = NULL;
-    const utl_FieldDef* field = Py_TLObject_field(self, attr, &buf, &len);
+    const utl_FieldDef* field = Py_TLObject_field(self, attr);
     if(!field) {
         if(PyErr_Occurred())
             return -1;
-        PyErr_Format(PyExc_AttributeError, "'%s' object has no attribute '%.*s'", Py_TYPE(self)->tp_name, (int)len, buf);
+        PyErr_Format(PyExc_AttributeError, "'%s' object has no attribute '%U'", Py_TYPE(self)->tp_name, attr);
         return -1;
     }
 

@@ -2,40 +2,6 @@
 
 #include "string_pool.h"
 
-static inline int strncmp_l(const char* s1, const size_t l1, const char* s2) {
-    size_t i = 0;
-    for(; i < l1 && s2[i]; ++i)
-        if(s1[i] != s2[i])
-            return (unsigned char)s1[i] - (unsigned char)s2[i];
-
-    if(i < l1 && !s2[i])
-        return (unsigned char)s1[i];
-
-    if(i == l1 && s2[i])
-        return -(unsigned char)s2[i];
-
-    return 0;
-}
-
-int binary_search_str(char** arr, const int arr_length, const char* key, const int key_length) {
-    int hi = arr_length -1;
-    int lo = 0;
-
-    while(lo <= hi) {
-        const int mid = (hi - lo) / 2 + lo;
-        const char* el = arr[mid];
-        const int cmp_res = strncmp_l(key, key_length, el);
-        if(cmp_res > 0)
-            lo = mid + 1;
-        else if(cmp_res < 0)
-            hi = mid - 1;
-        else
-            return mid;
-    }
-
-    return -1;
-}
-
 void pyutl_encodebuf_append_repr(utl_EncodeBuf* repr_buf, PyObject* value, const utl_FieldDef* field, const bool is_last) {
     char* tmp;
 

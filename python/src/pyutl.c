@@ -177,6 +177,7 @@ static void pyutl_module_free(void* module) {
         pyutl_MessageDef* def = cache[i].value;
         if(PYUTL_CACHED_OBJECT == def->type) {
             Py_DECREF(def->python_cls);
+            Py_CLEAR(def->field_index);
             free(def);
         } else if(PYUTL_CACHED_TYPE == def->type) {
             Py_DECREF(def->python_cls);
