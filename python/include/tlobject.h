@@ -25,6 +25,7 @@ void Py_TLObject_init_message(Py_TLObject* self, utl_MessageDef* def, utl_Messag
 void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message);
 PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* module);
 PyObject* Py_TLObject_getitem(Py_TLObject* self, const utl_FieldDef* field);
+bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, PyObject* item);
 
 void pyutl_internal_tlobject_free_recursive(utl_MessageHeader* obj, bool is_readonly);
 PyObject* pyutl_tlobject_wrap(utl_MessageHeader* message, bool readonly, PyObject* bytes, PyTypeObject* cls);

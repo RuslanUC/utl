@@ -25,12 +25,30 @@ static PyObject* Py_TLFieldDescriptor_get(Py_TLFieldDescriptor* self, PyObject* 
     return Py_TLObject_getitem(tlobj, field);
 }
 
+static int Py_TLFieldDescriptor_set(Py_TLFieldDescriptor* self, PyObject* obj, PyObject* value) {
+    if(!value) {
+        // TODO: what attribute and what object
+        PyErr_SetString(PyExc_AttributeError, "Cannot delete attribute of TLObject");
+        return -1;
+    }
+
+    Py_TLObject* tlobj = (Py_TLObject*)obj;
+
+    if(tlobj->readonly) {
+        PyErr_SetString(PyExc_AttributeError, "Object is read-only");
+        return -1;
+    }
+
+    return Py_TLObject_setitem(tlobj, self->field, value) ? 0 : -1;
+}
+
 static void Py_TLFieldDescriptor_dealloc(Py_TLFieldDescriptor* self) {
     Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 static PyType_Slot Py_TLFieldDescriptor_slots[] = {
     {Py_tp_descr_get, Py_TLFieldDescriptor_get},
+    {Py_tp_descr_set, Py_TLFieldDescriptor_set},
     {Py_tp_dealloc, Py_TLFieldDescriptor_dealloc},
     {0, NULL}
 };

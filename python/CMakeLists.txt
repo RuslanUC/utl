@@ -10,6 +10,7 @@ add_library(pyutl SHARED
         src/def_pool.c
         src/tltype.c
         src/tlobject.c
+        src/tlfield.c
         src/tlvector.c
         src/tlvector_iter.c
         src/pyutl.c

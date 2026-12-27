@@ -139,7 +139,7 @@ PyObject* Py_TLObject_getitem(Py_TLObject* self, const utl_FieldDef* field) {
     Py_RETURN_NONE;
 }
 
-static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, PyObject* item) {
+bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, PyObject* item) {
     switch (field->type) {
         case FLAGS:
         case INT32: {
@@ -513,38 +513,6 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
     return 0;
 }
 
-static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* attr) {
-    const utl_MessageDef* def = self->message_hdr->message_def;
-    const pyutl_MessageDef* cached = self->cached_def;
-    if(cached == NULL) {
-        PyErr_SetString(PyExc_RuntimeError, "self->cached_def is NULL");
-        return NULL;
-    }
-
-    PyObject* field_num = PyDict_GetItemWithError(cached->field_index, attr);
-    if(field_num == NULL)
-        return NULL;
-
-    return def->fields + PyLong_AS_LONG(field_num);
-}
-
-static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* value) {
-    if(self->readonly) {
-        PyErr_SetString(PyExc_AttributeError, "Object is read-only");
-        return -1;
-    }
-
-    const utl_FieldDef* field = Py_TLObject_field(self, attr);
-    if(!field) {
-        if(PyErr_Occurred())
-            return -1;
-        PyErr_Format(PyExc_AttributeError, "'%s' object has no attribute '%U'", Py_TYPE(self)->tp_name, attr);
-        return -1;
-    }
-
-    return Py_TLObject_setitem(self, field, value) ? 0 : -1;
-}
-
 static PyObject* Py_TLObject_repr(Py_TLObject* self) {
     const bool readonly = self->readonly;
     const utl_MessageDef* def = ((utl_MessageHeader*)self->message)->message_def;
@@ -857,7 +825,6 @@ static PyType_Slot Py_TLObject_slots[] = {
     {Py_tp_hash, PyObject_HashNotImplemented},
     {Py_tp_methods, Py_TLObject_methods},
     {Py_tp_init, Py_TLObject_init},
-    {Py_tp_setattro, Py_TLObject_setattro},
     {Py_tp_repr, Py_TLObject_repr},
     {Py_tp_str, Py_TLObject_repr},
     {Py_tp_richcompare, Py_TLObject_compare},
