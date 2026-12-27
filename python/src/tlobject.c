@@ -594,26 +594,39 @@ static int Py_TLObject_init(Py_TLObject* self, PyObject* Py_UNUSED(args), PyObje
     return 0;
 }
 
-static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
-    const utl_MessageDef* def = ((utl_MessageHeader*)self->message)->message_def;
-
-    pyutl_MessageDef* cached = self->cached_def;
-    if(!cached)
+static const utl_FieldDef* Py_TLObject_field(const Py_TLObject* self, PyObject* attr, const char** name, ssize_t* name_len) {
+    const utl_MessageDef* def = self->message_hdr->message_def;
+    const pyutl_MessageDef* cached = self->cached_def;
+    if(cached == NULL) {
+        PyErr_SetString(PyExc_RuntimeError, "self->cached_def is NULL");
         return NULL;
+    }
 
     ssize_t len;
-    char *buf = (char*)PyUnicode_AsUTF8AndSize(attr, &len);
-    if(!buf) {
+    const char* buf = PyUnicode_AsUTF8AndSize(attr, &len);
+    if(buf == NULL)
         return NULL;
-    }
+
+    *name = buf;
+    *name_len = len;
 
     const int field_index = binary_search_str(cached->field_names, def->fields_num, buf, len);
-    if(field_index < 0) {
-        _UTL_LOG("Failed to find field \"%.*s\" wtf", (int)len, buf);
+    if(field_index < 0)
+        return NULL;
+
+    return def->fields + cached->field_nums[field_index];
+}
+
+static PyObject* Py_TLObject_getattro(Py_TLObject* self, PyObject* attr) {
+    ssize_t len = 0;
+    const char* buf = NULL;
+    const utl_FieldDef* field = Py_TLObject_field(self, attr, &buf, &len);
+    if(!field) {
+        if(PyErr_Occurred())
+            return NULL;
+        _UTL_LOG("Failed to find field \"%.*s\"", (int)len, buf);
         return PyObject_GenericGetAttr((PyObject*)self, attr);
     }
-
-    const utl_FieldDef* field = def->fields + cached->field_nums[field_index];
 
     if(!(self->readonly ? utl_RoMessage_hasField(self->ro_message, field) : utl_Message_hasField(self->message, field))) {
         if(field->type == BIT_BOOL)
@@ -630,24 +643,15 @@ static int Py_TLObject_setattro(Py_TLObject* self, PyObject* attr, PyObject* val
         return -1;
     }
 
-    const utl_MessageDef* def = self->message->message_def;
-    pyutl_MessageDef* cached = self->cached_def;
-    if(!cached)
-        return -1;
-
-    ssize_t len;
-    char *buf = (char*)PyUnicode_AsUTF8AndSize(attr, &len);
-    if(!buf) {
-        return -1;
-    }
-
-    const int field_index = binary_search_str(cached->field_names, def->fields_num, buf, len);
-    if(field_index < 0) {
+    ssize_t len = 0;
+    const char* buf = NULL;
+    const utl_FieldDef* field = Py_TLObject_field(self, attr, &buf, &len);
+    if(!field) {
+        if(PyErr_Occurred())
+            return -1;
         PyErr_Format(PyExc_AttributeError, "'%s' object has no attribute '%.*s'", Py_TYPE(self)->tp_name, (int)len, buf);
         return -1;
     }
-
-    const utl_FieldDef* field = def->fields + cached->field_nums[field_index];
 
     return Py_TLObject_setitem(self, field, value) ? 0 : -1;
 }
