@@ -863,3 +863,27 @@ def test_utf8_checking_in_deserialization(readonly: bool) -> None:
     with pytest.raises(ValueError, match="Failed to read" if readonly else "Invalid utf8"):
         stringObj.deserialize_bytes(serialized, readonly)
 
+
+def test_equals_early_out() -> None:
+    eqPoint = pyutl.parse_tl(
+        "eqPoint#00000077 flags:# lat:double long:double accuracy_radius:flags.0?int "
+        "name:string tags:Vector<int> = EqPoint;",
+        177,
+        pyutl.TLSection.TYPES,
+    )
+    assert eqPoint
+
+    a = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3])
+    b = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3])
+    assert a == b
+    assert not (a != b)
+
+    assert a != eqPoint(lat=1.6, long=2.5, name="hello", tags=[1, 2, 3])
+    assert a != eqPoint(lat=1.5, long=2.5, name="hellp", tags=[1, 2, 3])
+    assert a != eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 4])
+    assert a != eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2])
+    assert a != eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3], accuracy_radius=7)
+
+    p1 = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3], accuracy_radius=7)
+    p2 = eqPoint(lat=1.5, long=2.5, name="hello", tags=[1, 2, 3], accuracy_radius=7)
+    assert p1 == p2

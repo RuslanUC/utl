@@ -8,6 +8,8 @@
 #include "type_def.h"
 #include "enums.h"
 
+#define UTL_MAX_FLAGS_FIELDS 7
+
 typedef struct utl_MessageDef {
     uint32_t id;
     uint16_t layer;

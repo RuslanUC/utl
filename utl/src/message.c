@@ -73,26 +73,43 @@ void utl_Message_setFlag(const utl_Message* message, const utl_FieldDef* field) 
 }
 
 bool utl_Message_equals(const utl_Message* a, const utl_Message* b) {
-    if (a == b) {
+    if (a == b)
         return true;
-    }
     if(a == NULL || b == NULL)
         return false;
-    if (a->message_def != b->message_def) {
+    const utl_MessageDef* def = a->message_def;
+    if (def != b->message_def)
         return false;
+
+    if (def->strings_num == 0 && def->objects_num == 0 && def->vectors_num == 0)
+        return memcmp(a->data, b->data, def->size) == 0;
+
+    uint32_t flags_a[UTL_MAX_FLAGS_FIELDS];
+    uint32_t flags_b[UTL_MAX_FLAGS_FIELDS];
+    for (uint8_t i = 0; i < def->flags_num; i++) {
+        const utl_FieldDef* flags_field = def->flags_fields[i];
+        flags_a[i] = *(const uint32_t*)(a->data + flags_field->offset);
+        flags_b[i] = *(const uint32_t*)(b->data + flags_field->offset);
+
+        if (flags_a[i] != flags_b[i])
+            return false;
     }
 
-    for (int i = 0; i < a->message_def->fields_num; i++) {
-        utl_FieldDef field = a->message_def->fields[i];
-        if (field.flag_num != 0 && field.type != FLAGS) {
-            const bool has_a = utl_Message_hasField(a, &field);
-            const bool has_b = utl_Message_hasField(b, &field);
+    for (uint16_t i = 0; i < def->fields_num; i++) {
+        const utl_FieldDef* field = &def->fields[i];
 
-            if(has_a ^ has_b)
+        if (field->flag_num != 0 && field->type != FLAGS) {
+            const uint32_t flag_bit = 1u << field->flag_info;
+            const bool has_a = (flags_a[field->flag_num - 1] & flag_bit) != 0;
+            const bool has_b = (flags_b[field->flag_num - 1] & flag_bit) != 0;
+
+            if (has_a != has_b)
                 return false;
+            if(!has_a)
+                continue;
         }
 
-        switch (field.type) {
+        switch (field->type) {
             case FLAGS:
             case INT32:
             case INT64:
@@ -100,9 +117,9 @@ bool utl_Message_equals(const utl_Message* a, const utl_Message* b) {
             case INT256:
             case DOUBLE:
             case FULL_BOOL: {
-                const size_t item_size = UTL_SIZES[field.type];
-                const void* value_a = a->data + field.offset;
-                const void* value_b = b->data + field.offset;
+                const size_t item_size = UTL_SIZES[field->type];
+                const void* value_a = a->data + field->offset;
+                const void* value_b = b->data + field->offset;
 
                 if (memcmp(value_a, value_b, item_size) != 0)
                     return false;
@@ -113,17 +130,17 @@ bool utl_Message_equals(const utl_Message* a, const utl_Message* b) {
             }
             case BYTES:
             case STRING: {
-                if (!utl_StringView_equals(*(utl_StringView*)(a->data + field.offset), *(utl_StringView*)(b->data + field.offset)))
+                if (!utl_StringView_equals(*(utl_StringView*)(a->data + field->offset), *(utl_StringView*)(b->data + field->offset)))
                     return false;
                 break;
             }
             case TLOBJECT: {
-                if (!utl_Message_equals(utl_Message_getMessage(a, &field), utl_Message_getMessage(b, &field)))
+                if (!utl_Message_equals(utl_Message_getMessage(a, field), utl_Message_getMessage(b, field)))
                     return false;
                 break;
             }
             case VECTOR: {
-                if (!utl_Vector_equals(utl_Message_getVector(a, &field), utl_Message_getVector(b, &field)))
+                if (!utl_Vector_equals(utl_Message_getVector(a, field), utl_Message_getVector(b, field)))
                     return false;
                 break;
             }

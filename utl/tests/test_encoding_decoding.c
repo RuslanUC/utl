@@ -379,6 +379,108 @@ void test_RoVectorVariableRawValue() {
     free(data);
 }
 
+void test_MessageEquals() {
+    utl_DefPool* pool = utl_DefPool_new();
+
+    static const char peer_line[] = "inputPeerUser#dde8a54c user_id:long access_hash:long = InputPeer;";
+    utl_MessageDef* peer_def = utl_parse_line(pool, peer_line, sizeof(peer_line) - 1, NULL);
+    TEST_ASSERT_NOT_NULL(peer_def);
+
+    static const char wrap_line[] = "testWrap#22334455 peer:InputPeer values:Vector<int> name:string = TestWrap;";
+    utl_MessageDef* wrap_def = utl_parse_line(pool, wrap_line, sizeof(wrap_line) - 1, NULL);
+    TEST_ASSERT_NOT_NULL(wrap_def);
+
+    static const char geo_line[] = "inputGeoPoint#48222faf flags:# lat:double long:double accuracy_radius:flags.0?int = InputGeoPoint;";
+    utl_MessageDef* geo_def = utl_parse_line(pool, geo_line, sizeof(geo_line) - 1, NULL);
+    TEST_ASSERT_NOT_NULL(geo_def);
+
+    static const char status_line[] = "userStatusRecently#7b197dc8 flags:# by_me:flags.0?true = UserStatus;";
+    utl_MessageDef* status_def = utl_parse_line(pool, status_line, sizeof(status_line) - 1, NULL);
+    TEST_ASSERT_NOT_NULL(status_def);
+
+    utl_Message* a = utl_Message_new(geo_def);
+    utl_Message* b = utl_Message_new(geo_def);
+    TEST_ASSERT_TRUE(utl_Message_equals(a, a));
+    TEST_ASSERT_TRUE(utl_Message_equals(a, b));
+    TEST_ASSERT_TRUE(utl_Message_equals(NULL, NULL));
+    TEST_ASSERT_FALSE(utl_Message_equals(a, NULL));
+    TEST_ASSERT_FALSE(utl_Message_equals(NULL, b));
+
+    utl_Message_setDouble(a, &geo_def->fields[1], 1.5);
+    TEST_ASSERT_FALSE(utl_Message_equals(a, b));
+    utl_Message_setDouble(b, &geo_def->fields[1], 1.5);
+    TEST_ASSERT_TRUE(utl_Message_equals(a, b));
+
+    utl_Message_setInt32(a, &geo_def->fields[3], 7);
+    TEST_ASSERT_FALSE(utl_Message_equals(a, b));
+    utl_Message_setInt32(b, &geo_def->fields[3], 7);
+    TEST_ASSERT_TRUE(utl_Message_equals(a, b));
+    utl_Message_setInt32(b, &geo_def->fields[3], 8);
+    TEST_ASSERT_FALSE(utl_Message_equals(a, b));
+
+    utl_Message* c = utl_Message_new(status_def);
+    TEST_ASSERT_FALSE(utl_Message_equals(a, c));
+    utl_Message_free(c);
+
+    utl_Message_free(a);
+    utl_Message_free(b);
+
+    utl_Message* sa = utl_Message_new(status_def);
+    utl_Message* sb = utl_Message_new(status_def);
+    utl_Message_setBool(sa, &status_def->fields[1], true);
+    TEST_ASSERT_FALSE(utl_Message_equals(sa, sb));
+    utl_Message_setBool(sb, &status_def->fields[1], true);
+    TEST_ASSERT_TRUE(utl_Message_equals(sa, sb));
+    utl_Message_free(sa);
+    utl_Message_free(sb);
+
+    utl_Message* wa = utl_Message_new(wrap_def);
+    utl_Message* wb = utl_Message_new(wrap_def);
+    utl_Message* pa = utl_Message_new(peer_def);
+    utl_Message* pb = utl_Message_new(peer_def);
+    utl_Message_setInt64(pa, &peer_def->fields[0], 1);
+    utl_Message_setInt64(pb, &peer_def->fields[0], 1);
+    utl_Message_setMessage(wa, &wrap_def->fields[0], pa);
+    utl_Message_setMessage(wb, &wrap_def->fields[0], pb);
+
+    utl_Vector* va = utl_Vector_new(wrap_def->fields[1].sub.vector_def, 0);
+    utl_Vector* vb = utl_Vector_new(wrap_def->fields[1].sub.vector_def, 0);
+    utl_Vector_appendInt32(va, 1);
+    utl_Vector_appendInt32(vb, 1);
+    utl_Message_setVector(wa, &wrap_def->fields[1], va);
+    utl_Message_setVector(wb, &wrap_def->fields[1], vb);
+
+    TEST_ASSERT_TRUE(utl_Message_equals(wa, wb));
+    utl_Vector_appendInt32(vb, 2);
+    TEST_ASSERT_FALSE(utl_Message_equals(wa, wb));
+    utl_Vector_appendInt32(va, 2);
+    TEST_ASSERT_TRUE(utl_Message_equals(wa, wb));
+    utl_Vector_appendInt32(va, 3);
+    utl_Vector_appendInt32(vb, 4);
+    TEST_ASSERT_FALSE(utl_Message_equals(wa, wb));
+    utl_Vector_setInt32(va, 2, 4);
+    TEST_ASSERT_TRUE(utl_Message_equals(wa, wb));
+
+    utl_Message_setInt64(pb, &peer_def->fields[0], 2);
+    TEST_ASSERT_FALSE(utl_Message_equals(wa, wb));
+    utl_Message_setInt64(pb, &peer_def->fields[0], 1);
+
+    utl_Message_setString(wa, &wrap_def->fields[2], test_small_string);
+    TEST_ASSERT_FALSE(utl_Message_equals(wa, wb));
+    utl_Message_setString(wb, &wrap_def->fields[2], test_big_string);
+    TEST_ASSERT_FALSE(utl_Message_equals(wa, wb));
+    utl_Message_setString(wb, &wrap_def->fields[2], test_small_string);
+    TEST_ASSERT_TRUE(utl_Message_equals(wa, wb));
+
+    utl_Message_free(wa);
+    utl_Message_free(wb);
+    utl_Message_free(pa);
+    utl_Message_free(pb);
+    utl_Vector_free(va);
+    utl_Vector_free(vb);
+    utl_DefPool_free(pool);
+}
+
 int main() {
     UNITY_BEGIN();
 
@@ -394,6 +496,7 @@ int main() {
     RUN_TEST(test_VectorBoolAppend);
     RUN_TEST(test_RoVectorStaticAccess);
     RUN_TEST(test_RoVectorVariableRawValue);
+    RUN_TEST(test_MessageEquals);
     // TODO: tests with vectors and nested objects
 
     return UNITY_END();
