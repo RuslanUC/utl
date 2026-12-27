@@ -14,6 +14,7 @@ typedef struct Py_TLVector {
     // If object is read-only, then actual out_refs size is <elements_count>+1,
     //  extra one for "bytes" object from which vector was created
     PyObject** out_refs;
+    int32_t refs_capacity;
     bool readonly;
 } Py_TLVector;
 

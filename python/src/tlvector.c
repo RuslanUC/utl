@@ -402,7 +402,7 @@ static void Py_TLVector_dealloc(Py_TLVector* self) {
     }
 
     if(!is_bool)
-        free(self->out_refs);
+        PyMem_Free(self->out_refs);
     ((PyObject*)self)->ob_type->tp_free(self);
 }
 
@@ -411,12 +411,14 @@ void Py_TLVector_init_message(Py_TLVector* self, utl_Vector* vector) {
     self->vector = vector;
     vector->userdata = self;
 
-    const size_t vec_size = utl_Vector_size(vector);
-    const size_t refs_capacity = (vec_size / 128 + 2) * 128;
-    if(utl_tlvector_internal_is_bool(self))
+    if(utl_tlvector_internal_is_bool(self)) {
         self->out_refs = NULL;
-    else
-        self->out_refs = calloc(refs_capacity, sizeof(void*));
+        self->refs_capacity = 0;
+    } else {
+        const int32_t refs_capacity = utl_Vector_capacity(vector) + 1;
+        self->out_refs = PyMem_Calloc(refs_capacity, sizeof(void*));
+        self->refs_capacity = (int32_t)refs_capacity;
+    }
 }
 
 void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector) {
@@ -424,12 +426,14 @@ void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector) {
     self->ro_vector = vector;
     vector->userdata = self;
 
-    const size_t vec_size = utl_RoVector_size(vector);
-    const size_t refs_capacity = ((vec_size + 1) / 128 + 2) * 128;
-    if(utl_tlvector_internal_is_bool(self))
+    if(utl_tlvector_internal_is_bool(self)) {
         self->out_refs = NULL;
-    else
-        self->out_refs = calloc(refs_capacity, sizeof(void*));
+        self->refs_capacity = 0;
+    } else {
+        const size_t vec_size = utl_RoVector_size(vector);
+        self->out_refs = PyMem_Calloc(vec_size + 1, sizeof(void*));
+        self->refs_capacity = (int32_t)(vec_size + 1);
+    }
 }
 
 static PyObject* Py_TLVector_new(PyTypeObject* Py_UNUSED(cls), PyObject* Py_UNUSED(args), PyObject* Py_UNUSED(kwargs)) {
@@ -617,15 +621,20 @@ static PyObject* Py_TLVector_append(Py_TLVector* self, PyObject* args) {
         Py_RETURN_NONE;
 
     const ssize_t size = utl_Vector_size(self->vector);
-    const ssize_t refs_capacity = (size / 128 + 2) * 128;
-    const ssize_t refs_capacity_old = ((size - 1) / 128 + 2) * 128;
     const ssize_t index = size - 1;
 
-    if(refs_capacity_old != refs_capacity) {
-        self->out_refs = realloc(self->out_refs, refs_capacity * sizeof(void*));
-        for(ssize_t i = index + 1; i < refs_capacity; ++i) {
-            self->out_refs[i] = NULL;
+    if(size > self->refs_capacity) {
+        const ssize_t refs_capacity = size * 2;
+        PyObject** out_refs = PyMem_Realloc(self->out_refs, refs_capacity * sizeof(void*));
+        if(out_refs == NULL) {
+            utl_Vector_remove(self->vector, (int32_t)index);
+            PyErr_NoMemory();
+            return NULL;
         }
+
+        memset(out_refs + self->refs_capacity, 0, (refs_capacity - self->refs_capacity) * sizeof(void*));
+        self->out_refs = out_refs;
+        self->refs_capacity = (int32_t)refs_capacity;
     }
 
     if(obj == Py_True || obj == Py_False || self->vector->message_def->type == VECTOR) {
