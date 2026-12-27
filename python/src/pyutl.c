@@ -53,6 +53,9 @@ static int pyutl_module_init(PyObject* module) {
 
     pyutl_ModuleState* state = PyModule_GetState(module);
     state->bytesio_type = NULL;
+    state->message_def_key = PyUnicode_InternFromString("__message_def__");
+    if(!state->message_def_key)
+        goto failed;
 
     pyutl_DefPoolType = PyType_FromModuleAndSpec(module, &pyutl_DefPoolType_spec, NULL);
     if(!pyutl_DefPoolType) {
@@ -143,6 +146,7 @@ static int pyutl_module_init(PyObject* module) {
     return 0;
 
 failed:
+    Py_CLEAR(state->message_def_key);
     Py_CLEAR(state->bytesio_type);
     Py_XDECREF(io);
     Py_XDECREF(collections);
@@ -173,6 +177,7 @@ static void pyutl_module_free(void* module) {
 
     hmfree(cache);
     Py_XDECREF(state->py_def_pool);
+    Py_CLEAR(state->message_def_key);
     Py_CLEAR(state->bytesio_type);
     Py_CLEAR(state->tlobject_type);
     Py_CLEAR(state->tlvector_type);

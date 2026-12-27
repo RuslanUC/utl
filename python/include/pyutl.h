@@ -24,6 +24,7 @@ typedef struct pyutl_ModuleState {
     utl_DefPool* c_def_pool;
     PyObject* py_def_pool;
     PyMessageDefPair* defs_cache;
+    PyObject* message_def_key;
 
     PyTypeObject* tlobject_type;
     PyTypeObject* tlvector_type;

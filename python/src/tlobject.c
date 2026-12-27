@@ -442,18 +442,35 @@ void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message) {
     self->out_refs = calloc(self->ro_message->message_def->fields_num + 1, sizeof(void*));
 }
 
+static utl_MessageDef* Py_TLObject_get_message_def(PyTypeObject* cls, const pyutl_ModuleState* state) {
+    PyObject* capsule = PyDict_GetItemWithError(cls->tp_dict, state->message_def_key);
+    if(capsule != NULL)
+        return PyCapsule_GetPointer(capsule, NULL);
+    if(PyErr_Occurred())
+        return NULL;
+
+    capsule = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
+    if(capsule == NULL)
+        return NULL;
+
+    utl_MessageDef* def = PyCapsule_GetPointer(capsule, NULL);
+    Py_DECREF(capsule);
+    return def;
+}
+
 static PyObject* Py_TLObject_new(PyTypeObject* cls, PyObject* Py_UNUSED(args), PyObject* Py_UNUSED(kwargs)) {
-    PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
-    if(!result) {
+    const pyutl_ModuleState* state = PyType_GetModuleState(cls);
+    utl_MessageDef* def = state ? Py_TLObject_get_message_def(cls, state) : NULL;
+    if(!def) {
         PyErr_SetString(PyExc_NotImplementedError, "Object of type \"TLObject\" cannot be instantiated.");
         return NULL;
     }
 
     PyObject* self = cls->tp_alloc(cls, 0);
-    utl_MessageDef* def = PyCapsule_GetPointer(result, NULL);
-    Py_TLObject_init_message((Py_TLObject*)self, def, NULL);
+    if(!self)
+        return NULL;
 
-    Py_XDECREF(result);
+    Py_TLObject_init_message((Py_TLObject*)self, def, NULL);
 
     return self;
 }
@@ -633,12 +650,8 @@ static PyObject* Py_TLObject_read(PyTypeObject* cls, uint8_t* buf, int32_t buf_l
         return NULL;
     }
 
-    utl_MessageDef* def;
-    PyObject* result = PyObject_GetAttrString((PyObject*)cls, "__message_def__");
-    if(result) {
-        def = PyCapsule_GetPointer(result, NULL);
-        Py_XDECREF(result);
-    } else {
+    utl_MessageDef* def = Py_TLObject_get_message_def(cls, state);
+    if(def == NULL) {
         PyObject* exc = PyErr_Occurred();
         if(!exc) {
             PyErr_SetString(PyExc_RuntimeError, "Getting __message_def__ from class failed, but exception is not set");
