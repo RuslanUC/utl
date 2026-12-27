@@ -45,6 +45,7 @@ static int pyutl_module_init(PyObject* module) {
     PyObject* pyutl_DefPoolType = NULL;
     PyObject* pyutl_TLObjectType = NULL;
     PyObject* pyutl_TLVectorType = NULL;
+    PyObject* pyutl_TLVectorIterType = NULL;
     PyObject* pyutl_TLTypeType = NULL;
     PyObject* collections = NULL;
     PyObject* seq = NULL;
@@ -67,6 +68,10 @@ static int pyutl_module_init(PyObject* module) {
     }
     pyutl_TLVectorType = PyType_FromModuleAndSpec(module, &pyutl_TLVectorType_spec, NULL);
     if(!pyutl_TLVectorType) {
+        goto failed;
+    }
+    pyutl_TLVectorIterType = PyType_FromModuleAndSpec(module, &pyutl_TLVectorIterType_spec, NULL);
+    if(!pyutl_TLVectorIterType) {
         goto failed;
     }
     pyutl_TLTypeType = PyType_FromModuleAndSpec(module, &pyutl_TLTypeType_spec, NULL);
@@ -112,10 +117,12 @@ static int pyutl_module_init(PyObject* module) {
 
     state->tlobject_type = (PyTypeObject*)pyutl_TLObjectType;
     state->tlvector_type = (PyTypeObject*)pyutl_TLVectorType;
+    state->tlvector_iter_type = (PyTypeObject*)pyutl_TLVectorIterType;
     state->tltype_type = (PyTypeObject*)pyutl_TLTypeType;
 
     Py_XDECREF(pyutl_TLObjectType);
     Py_XDECREF(pyutl_TLVectorType);
+    Py_XDECREF(pyutl_TLVectorIterType);
     Py_XDECREF(pyutl_TLTypeType);
 
     state->py_def_pool = PyObject_CallObject(pyutl_DefPoolType, 0);
@@ -155,6 +162,7 @@ failed:
     Py_XDECREF(pyutl_DefPoolType);
     Py_XDECREF(pyutl_TLObjectType);
     Py_XDECREF(pyutl_TLVectorType);
+    Py_XDECREF(pyutl_TLVectorIterType);
     Py_XDECREF(pyutl_TLTypeType);
     return -1;
 }
@@ -181,6 +189,7 @@ static void pyutl_module_free(void* module) {
     Py_CLEAR(state->bytesio_type);
     Py_CLEAR(state->tlobject_type);
     Py_CLEAR(state->tlvector_type);
+    Py_CLEAR(state->tlvector_iter_type);
     Py_CLEAR(state->tltype_type);
 }
 

@@ -133,7 +133,7 @@ static PyObject* Py_TLVector_getitem_impl(const Py_TLVector* self, const int32_t
     return NULL;
 }
 
-static PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t index) {
+PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t index) {
     const bool is_bool = utl_tlvector_internal_is_bool(self);
 
     if(!is_bool && self->out_refs[index] != NULL) {
@@ -584,6 +584,20 @@ static PyObject* Py_TLVector_compare(const Py_TLVector* self, PyObject* other_, 
     Py_RETURN_FALSE;
 }
 
+static PyObject* Py_TLVector_iter(Py_TLVector* self) {
+    const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
+    PyTypeObject* iter_type = state->tlvector_iter_type;
+
+    Py_TLVectorIter* iter = (Py_TLVectorIter*)iter_type->tp_alloc(iter_type, 0);
+    if(iter == NULL)
+        return NULL;
+
+    Py_INCREF(self);
+    iter->vector = self;
+    iter->index = 0;
+    return (PyObject*)iter;
+}
+
 static PyObject* Py_TLVector_append(Py_TLVector* self, PyObject* args) {
     if(self->readonly) {
         PyErr_SetString(PyExc_AttributeError, "Vector is read-only");
@@ -640,6 +654,7 @@ static PyType_Slot Py_TLVector_slots[] = {
     {Py_tp_repr, Py_TLVector_repr},
     {Py_tp_str, Py_TLVector_repr},
     {Py_tp_richcompare, Py_TLVector_compare},
+    {Py_tp_iter, Py_TLVector_iter},
     {0, NULL}
 };
 

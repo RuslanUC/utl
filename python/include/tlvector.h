@@ -17,8 +17,16 @@ typedef struct Py_TLVector {
     bool readonly;
 } Py_TLVector;
 
-extern PyType_Spec pyutl_TLVectorType_spec;
+typedef struct Py_TLVectorIter {
+    PyObject_HEAD;
+    Py_TLVector* vector;
+    int32_t index;
+} Py_TLVectorIter;
 
+extern PyType_Spec pyutl_TLVectorType_spec;
+extern PyType_Spec pyutl_TLVectorIterType_spec;
+
+PyObject* Py_TLVector_getitem(const Py_TLVector* self, int32_t index);
 bool Py_TLVector_item_set(PyTypeObject* cls, utl_Vector* vector, PyObject* item, int32_t index);
 void Py_TLVector_init_message(Py_TLVector* self, utl_Vector* vector);
 void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector);

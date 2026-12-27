@@ -11,6 +11,7 @@ add_library(pyutl SHARED
         src/tltype.c
         src/tlobject.c
         src/tlvector.c
+        src/tlvector_iter.c
         src/pyutl.c
         src/utils.c)
 target_include_directories(pyutl PUBLIC include)
