@@ -53,16 +53,25 @@ static void utl_Vector_resize(utl_Vector* vector) {
 }
 
 void utl_Vector_remove(utl_Vector* vector, const int32_t index) {
-    if (index >= vector->size) {
+    if (index < 0 || index >= vector->size) {
         return;
+    }
+
+    const utl_MessageDefVector* def = vector->message_def;
+    const size_t el_size = def->element_size;
+    const size_t offset = el_size * index;
+
+    if (def->type == STRING || def->type == BYTES) {
+        const utl_StringView* string = (utl_StringView*)(vector->data + offset);
+        if (string->data != NULL) {
+            utl_StringPool_free(*string);
+        }
     }
 
     --vector->size;
 
-    const size_t el_size = vector->message_def->element_size;
-    const size_t dst_offset = el_size * index;
-    const size_t src_offset = el_size * (index + 1);
-    memcpy(vector->data + dst_offset, vector->data + src_offset, (vector->size - index) * el_size);
+    memmove(vector->data + offset, vector->data + offset + el_size, (vector->size - index) * el_size);
+    memset(vector->data + el_size * vector->size, 0, el_size);
 }
 
 void* utl_Vector_rawValue(const utl_Vector* vector, const int32_t index) {
