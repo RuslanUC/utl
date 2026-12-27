@@ -25,3 +25,4 @@ void Py_TLObject_init_message_ro(Py_TLObject* self, utl_RoMessage* message);
 PyObject* Py_TLObject_createType(const utl_MessageDef* message_def, PyObject* module);
 
 void pyutl_internal_tlobject_free_recursive(utl_MessageHeader* obj, bool is_readonly);
+PyObject* pyutl_tlobject_wrap(utl_MessageHeader* message, bool readonly, PyObject* bytes, PyTypeObject* cls);

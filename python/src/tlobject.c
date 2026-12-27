@@ -9,188 +9,108 @@
 #include "string_pool.h"
 #include "utils.h"
 
+PyObject* pyutl_tlobject_wrap(utl_MessageHeader* message, const bool readonly, PyObject* bytes, PyTypeObject* cls) {
+    if(message->userdata != NULL) {
+        Py_INCREF(message->userdata);
+        return message->userdata;
+    }
 
-static PyObject* Py_TLObject_getitem_regular(Py_TLObject* self, const utl_FieldDef* field) {
+    pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message->message_def, PyType_GetModule(cls));
+    if(!cached_def)
+        return NULL;
+
+    Py_TLObject* result = (Py_TLObject*)cached_def->python_cls->tp_alloc(cached_def->python_cls, 0);
+    if(result == NULL)
+        return NULL;
+
+    if(readonly) {
+        utl_RoMessage* ro_message = (utl_RoMessage*)message;
+        Py_TLObject_init_message_ro(result, ro_message);
+        assert(bytes != NULL);
+        result->out_refs[ro_message->message_def->fields_num] = bytes;
+        Py_INCREF(bytes);
+    } else {
+        Py_TLObject_init_message(result, NULL, (utl_Message*)message);
+    }
+
+    return (PyObject*)result;
+}
+
+#define PYUTL_TLOBJECT_GET(SELF, NAME, ...) \
+    ((SELF)->readonly ? utl_RoMessage_##NAME((SELF)->ro_message, __VA_ARGS__) : utl_Message_##NAME((SELF)->message, __VA_ARGS__))
+
+static PyObject* Py_TLObject_getitem_impl(Py_TLObject* self, const utl_FieldDef* field) {
     switch (field->type) {
         case FLAGS:
         case INT32: {
-            const int32_t value = utl_Message_getInt32(self->message, field);
+            const int32_t value = PYUTL_TLOBJECT_GET(self, getInt32, field);
             _UTL_LOG("Get int32 field %d (%.*s) of object %p: %d", (int)field->num, (int)field->name.size, field->name.data, self, value);
             return PyLong_FromLong(value);
         }
         case INT64: {
-            const int64_t value = utl_Message_getInt64(self->message, field);
+            const int64_t value = PYUTL_TLOBJECT_GET(self, getInt64, field);
             _UTL_LOG("Get int64 field %d (%.*s) of object %p: %ld", (int)field->num, (int)field->name.size, field->name.data, self, value);
             return PyLong_FromLongLong(value);
         }
         case INT128: {
-            const utl_Int128 bytes = utl_Message_getInt128(self->message, field);
+            const utl_Int128 bytes = PYUTL_TLOBJECT_GET(self, getInt128, field);
             _UTL_LOG("Get int128 field %d (%.*s) of object %p: %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
             return pyutl_long_from_bytes((uint8_t*)bytes.value, 16);
         }
         case INT256: {
-            const utl_Int256 bytes = utl_Message_getInt256(self->message, field);
+            const utl_Int256 bytes = PYUTL_TLOBJECT_GET(self, getInt256, field);
             _UTL_LOG("Get int256 field %d (%.*s) of object %p: %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
                 ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
             return pyutl_long_from_bytes((uint8_t*)bytes.value, 32);
         }
         case DOUBLE: {
-            const double value = utl_Message_getDouble(self->message, field);
+            const double value = PYUTL_TLOBJECT_GET(self, getDouble, field);
             _UTL_LOG("Get double field %d (%.*s) of object %p: %f", (int)field->num, (int)field->name.size, field->name.data, self, value);
             return PyFloat_FromDouble(value);
         }
         case FULL_BOOL:
         case BIT_BOOL: {
-            const bool value = utl_Message_getBool(self->message, field);
+            const bool value = PYUTL_TLOBJECT_GET(self, getBool, field);
             _UTL_LOG("Get bool field %d (%.*s) of object %p: %d", (int)field->num, (int)field->name.size, field->name.data, self, value);
             if(value)
                 Py_RETURN_TRUE;
             Py_RETURN_FALSE;
         }
         case BYTES: {
-            const utl_StringView bytes = utl_Message_getBytes(self->message, field);
+            const utl_StringView bytes = PYUTL_TLOBJECT_GET(self, getBytes, field);
             _UTL_LOG("Get bytes field %d (%.*s) of object %p: <bytes of size %zu>", (int)field->num, (int)field->name.size, field->name.data, self, bytes.size);
             return PyBytes_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
         }
         case STRING: {
-            const utl_StringView bytes = utl_Message_getString(self->message, field);
+            const utl_StringView bytes = PYUTL_TLOBJECT_GET(self, getString, field);
             _UTL_LOG("Get string field %d (%.*s) of object %p: \"%.*s\"", (int)field->num, (int)field->name.size, field->name.data, self, (int)bytes.size, bytes.data);
             return PyUnicode_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
         }
         case TLOBJECT: {
-            utl_Message* message = utl_Message_getMessage(self->message, field);
-            if(message->userdata != NULL) {
-                Py_INCREF(message->userdata);
-                return message->userdata;
-            }
+            utl_MessageHeader* message = self->readonly
+                ? (utl_MessageHeader*)utl_RoMessage_getMessage(self->ro_message, field)
+                : (utl_MessageHeader*)utl_Message_getMessage(self->message, field);
 
-            const utl_MessageDef* message_def = message->message_def;
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
-            if(!cached_def)
-                return NULL;
-
-            PyObject* result_obj = cached_def->python_cls->tp_alloc(cached_def->python_cls, 0);
-            Py_TLObject_init_message((Py_TLObject*)result_obj, NULL, message);
+            PyObject* ro_bytes = self->readonly ? self->out_refs[self->ro_message->message_def->fields_num] : NULL;
+            PyObject* result = pyutl_tlobject_wrap(message, self->readonly, ro_bytes, Py_TYPE(self));
 
             _UTL_LOG("Get object field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, message);
 
-            return result_obj;
+            return result;
         }
         case VECTOR: {
-            utl_Vector* vector = utl_Message_getVector(self->message, field);
-            if(vector->userdata != NULL) {
-                Py_INCREF(vector->userdata);
-                return vector->userdata;
-            }
+            utl_VectorHeader* vector = self->readonly
+                ? (utl_VectorHeader*)utl_RoMessage_getVector(self->ro_message, field)
+                : (utl_VectorHeader*)utl_Message_getVector(self->message, field);
 
             const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
-            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
-            Py_TLVector_init_message((Py_TLVector*)result_obj, vector);
+            PyObject* ro_bytes = self->readonly ? self->out_refs[self->ro_message->message_def->fields_num] : NULL;
+            PyObject* result = pyutl_tlvector_wrap(vector, self->readonly, ro_bytes, state->tlvector_type);
 
             _UTL_LOG("Get vector field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, vector);
 
-            return result_obj;
-        }
-
-        case STATIC_FIELDS_END:
-        case ALL_FIELDS_END: return NULL;
-    }
-
-    return NULL;
-}
-
-static PyObject* Py_TLObject_getitem_readonly(Py_TLObject* self, const utl_FieldDef* field) {
-    switch (field->type) {
-        case FLAGS:
-        case INT32: {
-            const int32_t value = utl_RoMessage_getInt32(self->ro_message, field);
-            _UTL_LOG("Get int32 field %d (%.*s) of object %p: %d", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyLong_FromLong(value);
-        }
-        case INT64: {
-            const int64_t value = utl_RoMessage_getInt64(self->ro_message, field);
-            _UTL_LOG("Get int64 field %d (%.*s) of object %p: %ld", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyLong_FromLongLong(value);
-        }
-        case INT128: {
-            const utl_Int128 bytes = utl_RoMessage_getInt128(self->ro_message, field);
-            _UTL_LOG("Get int128 field %d (%.*s) of object %p: %08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
-                ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return pyutl_long_from_bytes((uint8_t*)bytes.value, 16);
-        }
-        case INT256: {
-            const utl_Int256 bytes = utl_RoMessage_getInt256(self->ro_message, field);
-            _UTL_LOG("Get int256 field %d (%.*s) of object %p: %08lx%08lx%08lx%08lx", (int)field->num, (int)field->name.size, field->name.data, self,
-                ((uint64_t*)bytes.value)[3], ((uint64_t*)bytes.value)[2], ((uint64_t*)bytes.value)[1], ((uint64_t*)bytes.value)[0]);
-            return pyutl_long_from_bytes((uint8_t*)bytes.value, 32);
-        }
-        case DOUBLE: {
-            const double value = utl_RoMessage_getDouble(self->ro_message, field);
-            _UTL_LOG("Get double field %d (%.*s) of object %p: %f", (int)field->num, (int)field->name.size, field->name.data, self, value);
-            return PyFloat_FromDouble(value);
-        }
-        case FULL_BOOL:
-        case BIT_BOOL: {
-            const bool res = utl_RoMessage_getBool(self->ro_message, field);
-            _UTL_LOG("Get bool field %d (%.*s) of object %p: %d", (int)field->num, (int)field->name.size, field->name.data, self, res);
-            if(res)
-                Py_RETURN_TRUE;
-            Py_RETURN_FALSE;
-        }
-        case BYTES: {
-            const utl_StringView bytes = utl_RoMessage_getBytes(self->ro_message, field);
-            _UTL_LOG("Get bytes field %d (%.*s) of object %p: <bytes of size %zu>", (int)field->num, (int)field->name.size, field->name.data, self, bytes.size);
-            return PyBytes_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
-        }
-        case STRING: {
-            const utl_StringView bytes = utl_RoMessage_getString(self->ro_message, field);
-            _UTL_LOG("Get string field %d (%.*s) of object %p: \"%.*s\"", (int)field->num, (int)field->name.size, field->name.data, self, (int)bytes.size, bytes.data);
-            return PyUnicode_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
-        }
-        case TLOBJECT: {
-            utl_RoMessage* message = utl_RoMessage_getMessage(self->ro_message, field);
-            if(message->userdata != NULL) {
-                Py_INCREF(message->userdata);
-                return message->userdata;
-            }
-
-            const utl_MessageDef* message_def = message->message_def;
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
-            if(!cached_def)
-                return NULL;
-
-            PyObject* result_obj = cached_def->python_cls->tp_alloc(cached_def->python_cls, 0);
-            Py_TLObject_init_message_ro((Py_TLObject*)result_obj, message);
-
-            PyObject* bytes = self->out_refs[self->ro_message->message_def->fields_num];
-            ((Py_TLObject*)result_obj)->out_refs[message_def->fields_num] = bytes;
-            assert(bytes != NULL);
-            Py_INCREF(bytes);
-
-            _UTL_LOG("Get object field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, message);
-
-            return result_obj;
-        }
-        case VECTOR: {
-            utl_RoVector* vector = utl_RoMessage_getVector(self->ro_message, field);
-            if(vector->userdata != NULL) {
-                Py_INCREF(vector->userdata);
-                return vector->userdata;
-            }
-
-            const pyutl_ModuleState* state = PyType_GetModuleState(Py_TYPE(self));
-            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
-            Py_TLVector_init_message_ro((Py_TLVector*)result_obj, vector);
-
-            PyObject* bytes = self->out_refs[self->ro_message->message_def->fields_num];
-            ((Py_TLObject*)result_obj)->out_refs[vector->elements_count] = bytes;
-            assert(bytes != NULL);
-            Py_INCREF(bytes);
-
-            _UTL_LOG("Get vector field %d (%.*s) of object %p: %p", (int)field->num, (int)field->name.size, field->name.data, self, vector);
-
-            return result_obj;
+            return result;
         }
 
         case STATIC_FIELDS_END:
@@ -208,13 +128,7 @@ static PyObject* Py_TLObject_getitem(Py_TLObject* self, const utl_FieldDef* fiel
         return obj;
     }
 
-    PyObject* result_obj;
-    if(self->readonly) {
-        result_obj = Py_TLObject_getitem_readonly(self, field);
-    } else {
-        result_obj = Py_TLObject_getitem_regular(self, field);
-    }
-
+    PyObject* result_obj = Py_TLObject_getitem_impl(self, field);
     if(result_obj != NULL) {
         Py_INCREF(result_obj);
         _UTL_LOG("Insert field %d (%.*s) in refs cache: %p", (int)field->num, (int)field->name.size, field->name.data, result_obj);
@@ -395,9 +309,8 @@ static bool Py_TLObject_setitem(Py_TLObject* self, const utl_FieldDef* field, Py
                 }
             }
 
-            PyObject* result_obj = state->tlvector_type->tp_alloc(state->tlvector_type, 0);
-            Py_TLVector* result_vec = (Py_TLVector*)result_obj;
-            Py_TLVector_init_message(result_vec, vector);
+            Py_TLVector* result_vec = (Py_TLVector*)pyutl_tlvector_wrap((utl_VectorHeader*)vector, false, NULL, state->tlvector_type);
+            PyObject* result_obj = (PyObject*)result_vec;
 
             if(def->type == TLOBJECT) {
                 for(int32_t i = 0; i < len; i++) {

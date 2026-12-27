@@ -25,3 +25,4 @@ void Py_TLVector_init_message_ro(Py_TLVector* self, utl_RoVector* vector);
 PyObject* Py_TLVector_createType(utl_MessageDefVector* message_def);
 
 void pyutl_internal_tlvector_free_recursive(utl_VectorHeader* obj, bool is_readonly);
+PyObject* pyutl_tlvector_wrap(utl_VectorHeader* vector, bool readonly, PyObject* bytes, PyTypeObject* cls);

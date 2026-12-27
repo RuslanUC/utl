@@ -13,152 +13,80 @@ static inline bool utl_tlvector_internal_is_bool(const Py_TLVector* self) {
     return (self->readonly ? self->ro_vector->message_def->type : self->vector->message_def->type) == FULL_BOOL;
 }
 
-static PyObject* Py_TLVector_getitem_regular(const Py_TLVector* self, const int32_t index) {
-    switch (self->vector->message_def->type) {
-        case FLAGS:
-        case INT32: {
-            return PyLong_FromLong(utl_Vector_getInt32(self->vector, index));
-        }
-        case INT64: {
-            return PyLong_FromLongLong(utl_Vector_getInt64(self->vector, index));
-        }
-        case INT128: {
-            const utl_Int128 value = utl_Vector_getInt128(self->vector, index);
-            return pyutl_long_from_bytes((uint8_t*)value.value, 16);
-        }
-        case INT256: {
-            const utl_Int256 value = utl_Vector_getInt256(self->vector, index);
-            return pyutl_long_from_bytes((uint8_t*)value.value, 32);
-        }
-        case DOUBLE: {
-            return PyFloat_FromDouble(utl_Vector_getDouble(self->vector, index));
-        }
-        case FULL_BOOL:
-        case BIT_BOOL: {
-            const bool res = utl_Vector_getBool(self->vector, index);
-            if(res)
-                Py_RETURN_TRUE;
-            Py_RETURN_FALSE;
-        }
-        case BYTES: {
-            const utl_StringView bytes = utl_Vector_getBytes(self->vector, index);
-            return PyBytes_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
-        }
-        case STRING: {
-            const utl_StringView bytes = utl_Vector_getString(self->vector, index);
-            return PyUnicode_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
-        }
-        case TLOBJECT: {
-            utl_Message* message = utl_Vector_getMessage(self->vector, index);
-            if(message->userdata != NULL) {
-                Py_INCREF(message->userdata);
-                return message->userdata;
-            }
-
-            utl_MessageDef* message_def = ((utl_MessageHeader*)message)->message_def;
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
-            if(!cached_def)
-                return NULL;
-
-            PyObject* result_obj = cached_def->python_cls->tp_alloc(cached_def->python_cls, 0);
-            Py_TLObject_init_message((Py_TLObject*)result_obj, NULL, message);
-
-            return result_obj;
-        }
-        case VECTOR: {
-            utl_Vector* vector = utl_Vector_getVector(self->vector, index);
-            if(vector->userdata != NULL) {
-                Py_INCREF(vector->userdata);
-                return vector->userdata;
-            }
-
-            PyObject* result_obj = Py_TYPE(self)->tp_alloc(Py_TYPE(self), 0);
-            Py_TLVector_init_message((Py_TLVector*)result_obj, vector);
-
-            return result_obj;
-        }
-
-        case STATIC_FIELDS_END:
-        case ALL_FIELDS_END: return NULL;
+PyObject* pyutl_tlvector_wrap(utl_VectorHeader* vector, const bool readonly, PyObject* bytes, PyTypeObject* cls) {
+    if(vector->userdata != NULL) {
+        Py_INCREF(vector->userdata);
+        return vector->userdata;
     }
 
-    return NULL;
+    Py_TLVector* result = (Py_TLVector*)cls->tp_alloc(cls, 0);
+    if(result == NULL)
+        return NULL;
+
+    if(readonly) {
+        utl_RoVector* ro_vector = (utl_RoVector*)vector;
+        Py_TLVector_init_message_ro(result, ro_vector);
+        assert(bytes != NULL);
+        result->out_refs[ro_vector->elements_count] = bytes;
+        Py_INCREF(bytes);
+    } else {
+        Py_TLVector_init_message(result, (utl_Vector*)vector);
+    }
+
+    return (PyObject*)result;
 }
 
-static PyObject* Py_TLVector_getitem_readonly(const Py_TLVector* self, const int32_t index) {
+#define PYUTL_TLVECTOR_GET(SELF, NAME, ...) \
+    ((SELF)->readonly ? utl_RoVector_##NAME((SELF)->ro_vector, __VA_ARGS__) : utl_Vector_##NAME((SELF)->vector, __VA_ARGS__))
+
+static PyObject* Py_TLVector_getitem_impl(const Py_TLVector* self, const int32_t index) {
     switch (self->vector->message_def->type) {
         case FLAGS:
         case INT32: {
-            return PyLong_FromLong(utl_RoVector_getInt32(self->ro_vector, index));
+            return PyLong_FromLong(PYUTL_TLVECTOR_GET(self, getInt32, index));
         }
         case INT64: {
-            return PyLong_FromLongLong(utl_RoVector_getInt64(self->ro_vector, index));
+            return PyLong_FromLongLong(PYUTL_TLVECTOR_GET(self, getInt64, index));
         }
         case INT128: {
-            const utl_Int128 value = utl_RoVector_getInt128(self->ro_vector, index);
+            const utl_Int128 value = PYUTL_TLVECTOR_GET(self, getInt128, index);
             return pyutl_long_from_bytes((uint8_t*)value.value, 16);
         }
         case INT256: {
-            const utl_Int256 value = utl_RoVector_getInt256(self->ro_vector, index);
+            const utl_Int256 value = PYUTL_TLVECTOR_GET(self, getInt256, index);
             return pyutl_long_from_bytes((uint8_t*)value.value, 32);
         }
         case DOUBLE: {
-            return PyFloat_FromDouble( utl_RoVector_getDouble(self->ro_vector, index));
+            return PyFloat_FromDouble(PYUTL_TLVECTOR_GET(self, getDouble, index));
         }
         case FULL_BOOL:
         case BIT_BOOL: {
-            const bool res = utl_RoVector_getBool(self->ro_vector, index);
+            const bool res = PYUTL_TLVECTOR_GET(self, getBool, index);
             if(res)
                 Py_RETURN_TRUE;
             Py_RETURN_FALSE;
         }
         case BYTES: {
-            const utl_StringView bytes = utl_RoVector_getBytes(self->ro_vector, index);
+            const utl_StringView bytes = PYUTL_TLVECTOR_GET(self, getBytes, index);
             return PyBytes_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
         }
         case STRING: {
-            const utl_StringView bytes = utl_RoVector_getString(self->ro_vector, index);
+            const utl_StringView bytes = PYUTL_TLVECTOR_GET(self, getString, index);
             return PyUnicode_FromStringAndSize(bytes.data, (ssize_t)bytes.size);
         }
         case TLOBJECT: {
-            utl_RoMessage* message = utl_RoVector_getMessage(self->ro_vector, index);
-            if(message->userdata != NULL) {
-                Py_INCREF(message->userdata);
-                return message->userdata;
-            }
-
-            utl_MessageDef* message_def = ((utl_MessageHeader*)message)->message_def;
-
-            pyutl_MessageDef* cached_def = Py_DefPool_get_or_create_cached_def(message_def, PyType_GetModule(Py_TYPE(self)));
-            if(!cached_def)
-                return NULL;
-
-            PyObject* result_obj = cached_def->python_cls->tp_alloc(cached_def->python_cls, 0);
-            Py_TLObject_init_message_ro((Py_TLObject*)result_obj, message);
-
-            PyObject* bytes = self->out_refs[self->ro_vector->elements_count];
-            ((Py_TLObject*)result_obj)->out_refs[message_def->fields_num] = bytes;
-            assert(bytes != NULL);
-            Py_INCREF(bytes);
-
-            return result_obj;
+            utl_MessageHeader* message = self->readonly
+                ? (utl_MessageHeader*)utl_RoVector_getMessage(self->ro_vector, index)
+                : (utl_MessageHeader*)utl_Vector_getMessage(self->vector, index);
+            PyObject* ro_bytes = self->readonly ? self->out_refs[self->ro_vector->elements_count] : NULL;
+            return pyutl_tlobject_wrap(message, self->readonly, ro_bytes, Py_TYPE(self));
         }
         case VECTOR: {
-            utl_RoVector* vector = utl_RoVector_getVector(self->ro_vector, index);
-            if(vector->userdata != NULL) {
-                Py_INCREF(vector->userdata);
-                return vector->userdata;
-            }
-
-            PyObject* result_obj = Py_TYPE(self)->tp_alloc(Py_TYPE(self), 0);
-            Py_TLVector_init_message_ro((Py_TLVector*)result_obj, vector);
-            PyObject* bytes = self->out_refs[self->ro_vector->elements_count];
-
-            ((Py_TLObject*)result_obj)->out_refs[vector->elements_count] = bytes;
-            assert(bytes != NULL);
-            Py_INCREF(bytes);
-
-            return result_obj;
+            utl_VectorHeader* vector = self->readonly
+                ? (utl_VectorHeader*)utl_RoVector_getVector(self->ro_vector, index)
+                : (utl_VectorHeader*)utl_Vector_getVector(self->vector, index);
+            PyObject* ro_bytes = self->readonly ? self->out_refs[self->ro_vector->elements_count] : NULL;
+            return pyutl_tlvector_wrap(vector, self->readonly, ro_bytes, Py_TYPE(self));
         }
 
         case STATIC_FIELDS_END:
@@ -177,12 +105,7 @@ static PyObject* Py_TLVector_getitem(const Py_TLVector* self, const int32_t inde
         return obj;
     }
 
-    PyObject* result_obj;
-    if(self->readonly)
-        result_obj = Py_TLVector_getitem_readonly(self, index);
-    else
-        result_obj = Py_TLVector_getitem_regular(self, index);
-
+    PyObject* result_obj = Py_TLVector_getitem_impl(self, index);
     if(result_obj != NULL) {
         if(!is_bool) {
             Py_INCREF(result_obj);
