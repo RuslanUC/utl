@@ -7,12 +7,12 @@
 #include "string.h"
 #include "vector.h"
 #include "builtins.h"
-#include "encoder.h"
 #include "string_pool.h"
 
 utl_Message* utl_Message_new(utl_MessageDef* message_def) {
     utl_Message* message = malloc(sizeof(utl_Message) + message_def->size);
 
+    message->ref_count = 1;
     message->message_def = message_def;
     message->userdata = NULL;
     message->data = (void*)(message + 1);
@@ -20,8 +20,39 @@ utl_Message* utl_Message_new(utl_MessageDef* message_def) {
     return message;
 }
 
+static inline void utl_Message_decref_message(const utl_Message* message, const utl_FieldDef* field) {
+    utl_Message* msg = utl_Message_getMessage(message, field);
+    if(msg != NULL)
+        UTL_MESSAGE_DECREF(msg);
+}
+
+static inline void utl_Message_decref_vector(const utl_Message* message, const utl_FieldDef* field) {
+    utl_Vector* vec = utl_Message_getVector(message, field);
+    if(vec != NULL)
+        UTL_VECTOR_DECREF(vec);
+}
+
+static inline void utl_Message_decref_field(const utl_Message* message, const utl_FieldDef* field) {
+    if(field->type == TLOBJECT)
+        utl_Message_decref_message(message, field);
+    else if(field->type == VECTOR)
+        utl_Message_decref_vector(message, field);
+}
+
 void utl_Message_free(utl_Message* message) {
     //_UTL_LOG("Freeing tlobject %p", message);
+
+    for(int i = 0; i < message->message_def->objects_num; ++i) {
+        const utl_FieldDef* field = message->message_def->object_fields[i];
+        utl_Message_decref_message(message, field);
+    }
+
+    for(int i = 0; i < message->message_def->vectors_num; ++i) {
+        const utl_FieldDef* field = message->message_def->vector_fields[i];
+        utl_Message_decref_vector(message, field);
+    }
+
+    // TODO: decref strings/bytes
 
     for(int i = 0; i < message->message_def->strings_num; ++i) {
         const utl_FieldDef* field = message->message_def->string_fields[i];
@@ -56,6 +87,7 @@ void utl_Message_clearField(const utl_Message* message, const utl_FieldDef* fiel
     *(uint32_t*)(message->data + flags_field->offset) &= ~flag_bit;
 
     if(!flag_only) {
+        utl_Message_decref_field(message, field);
         const size_t field_size = UTL_SIZES[field->type];
         if(field_size <= 0)
             return;
@@ -233,6 +265,7 @@ void utl_Message_setMessage(const utl_Message* message, const utl_FieldDef* fiel
         return;
     }
 
+    utl_Message_decref_message(message, field);
     utl_Message_setFlag(message, field);
     *(utl_Message**)(message->data + field->offset) = value;
 }
@@ -255,6 +288,7 @@ void utl_Message_setVector(const utl_Message* message, const utl_FieldDef* field
         return;
     }
 
+    utl_Message_decref_vector(message, field);
     utl_Message_setFlag(message, field);
     *(utl_Vector**)(message->data + field->offset) = value;
 }
@@ -354,7 +388,11 @@ utl_Message* utl_Message_getMessage(const utl_Message* message, const utl_FieldD
         return 0;
     }
 
-    return *(utl_Message**)(message->data + field->offset);
+    utl_Message* ret = *(utl_Message**)(message->data + field->offset);
+    if(ret)
+        UTL_INCREF(ret);
+
+    return ret;
 }
 
 utl_Vector* utl_Message_getVector(const utl_Message* message, const utl_FieldDef* field) {
@@ -362,5 +400,9 @@ utl_Vector* utl_Message_getVector(const utl_Message* message, const utl_FieldDef
         return 0;
     }
 
-    return *(utl_Vector**)(message->data + field->offset);
+    utl_Vector* ret = *(utl_Vector**)(message->data + field->offset);
+    if(ret)
+        UTL_INCREF(ret);
+
+    return ret;
 }

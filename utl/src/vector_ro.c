@@ -19,6 +19,7 @@ utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* d
     const bool const_element_size = message_def->type < STATIC_FIELDS_END;
 
     utl_RoVector* vector = malloc(sizeof(utl_RoVector) + (const_element_size ? 0 : sizeof(int32_t) * elements_count));
+    vector->ref_count = 1;
     vector->message_def = message_def;
     vector->userdata = NULL;
     vector->def_pool = def_pool;

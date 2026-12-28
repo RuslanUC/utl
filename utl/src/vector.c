@@ -10,6 +10,7 @@
 
 utl_Vector* utl_Vector_new(utl_MessageDefVector* vector_def, const int32_t initial_size) {
     utl_Vector* vector = malloc(sizeof(utl_Vector));
+    vector->ref_count = 1;
     vector->message_def = vector_def;
     vector->userdata = NULL;
     vector->size = 0;
@@ -23,7 +24,17 @@ static utl_StringView utl_Vector_getBytes_internal(const utl_Vector* vector, int
 void utl_Vector_free(utl_Vector* vector) {
     //_UTL_LOG("Freeing tlvector %p", vector);
 
-    if(vector->message_def->type == STRING || vector->message_def->type == BYTES) {
+    if(vector->message_def->type == TLOBJECT) {
+        for(int i = 0; i < vector->size; i++) {
+            utl_Message* msg = utl_Vector_getMessage(vector, i);
+            UTL_MESSAGE_DECREF(msg);
+        }
+    } else if(vector->message_def->type == VECTOR) {
+        for(int i = 0; i < vector->size; i++) {
+            utl_Vector* vec = utl_Vector_getVector(vector, i);
+            UTL_VECTOR_DECREF(vec);
+        }
+    } else if(vector->message_def->type == STRING || vector->message_def->type == BYTES) {
         for(int i = 0; i < vector->size; i++) {
             utl_StringView string = ((utl_StringView*)vector->data)[i];
             if(!string.data)
@@ -61,7 +72,13 @@ void utl_Vector_remove(utl_Vector* vector, const int32_t index) {
     const size_t el_size = def->element_size;
     const size_t offset = el_size * index;
 
-    if (def->type == STRING || def->type == BYTES) {
+    if(vector->message_def->type == TLOBJECT) {
+        utl_Message* msg = utl_Vector_getMessage(vector, index);
+        UTL_MESSAGE_DECREF(msg);
+    } else if(vector->message_def->type == VECTOR) {
+        utl_Vector* vec = utl_Vector_getVector(vector, index);
+        UTL_VECTOR_DECREF(vec);
+    } else if (def->type == STRING || def->type == BYTES) {
         const utl_StringView* string = (utl_StringView*)(vector->data + offset);
         if (string->data != NULL) {
             utl_StringPool_free(*string);
@@ -231,8 +248,22 @@ void utl_Vector_appendBool(utl_Vector* vector, bool value) {
 UTL_VECTOR_SET(Int32, INT32, int32_t)
 UTL_VECTOR_SET(Int64, INT64, int64_t)
 UTL_VECTOR_SET(Double, DOUBLE, double)
-UTL_VECTOR_SET(Message, TLOBJECT, utl_Message*)
-UTL_VECTOR_SET(Vector, VECTOR, utl_Vector*)
+
+void utl_Vector_setMessage(const utl_Vector* vector, const int32_t index, utl_Message* value) {
+    if(vector->message_def->type != TLOBJECT || index >= vector->size)
+        return;
+    const size_t item_offset = vector->message_def->element_size * index;
+    UTL_MESSAGE_DECREF(*(utl_Message**)(vector->data + item_offset));
+    *(utl_Message**)(vector->data + item_offset) = value;
+}
+
+void utl_Vector_setVector(const utl_Vector* vector, const int32_t index, utl_Vector* value) {
+    if(vector->message_def->type != VECTOR || index >= vector->size)
+        return;
+    const size_t item_offset = vector->message_def->element_size * index;
+    UTL_VECTOR_DECREF(*(utl_Vector**)(vector->data + item_offset));
+    *(utl_Vector**)(vector->data + item_offset) = value;
+}
 
 void utl_Vector_setBool(const utl_Vector* vector, const int32_t index, bool value) {
     if(vector->message_def->type != FULL_BOOL || index >= vector->size)
@@ -282,8 +313,22 @@ void utl_Vector_setString(utl_Vector* vector, const int32_t index, utl_StringVie
 UTL_VECTOR_GET(Int32, INT32, int32_t)
 UTL_VECTOR_GET(Int64, INT64, int64_t)
 UTL_VECTOR_GET(Double, DOUBLE, double)
-UTL_VECTOR_GET(Message, TLOBJECT, utl_Message*)
-UTL_VECTOR_GET(Vector, VECTOR, utl_Vector*)
+
+utl_Message* utl_Vector_getMessage(const utl_Vector* vector, const int32_t index) {
+    if(vector->message_def->type != TLOBJECT || index >= vector->size) return 0;
+    const size_t item_offset = vector->message_def->element_size * index;
+    utl_Message* ret = *(utl_Message**)(vector->data + item_offset);
+    UTL_INCREF(ret);
+    return ret;
+}
+
+utl_Vector* utl_Vector_getVector(const utl_Vector* vector, const int32_t index) {
+    if(vector->message_def->type != VECTOR || index >= vector->size) return 0;
+    const size_t item_offset = vector->message_def->element_size * index;
+    utl_Vector* ret = *(utl_Vector**)(vector->data + item_offset);
+    UTL_INCREF(ret);
+    return ret;
+}
 
 bool utl_Vector_getBool(const utl_Vector* vector, const int32_t index) {
     if(vector->message_def->type != FULL_BOOL || index >= vector->size)

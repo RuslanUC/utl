@@ -13,6 +13,7 @@
 
 utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, const int32_t size, size_t* bytes_read, utl_Status* status) {
     utl_RoMessage* message = malloc(sizeof(utl_RoMessage) + sizeof(int32_t) * message_def->fields_num);
+    message->ref_count = 1;
     message->message_def = message_def;
     message->userdata = NULL;
     message->def_pool = def_pool;

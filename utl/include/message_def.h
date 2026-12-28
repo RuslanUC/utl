@@ -10,6 +10,10 @@
 
 #define UTL_MAX_FLAGS_FIELDS 7
 
+#define UTL_INCREF(OBJ) do { \
+        (OBJ)->ref_count++; \
+    } while(0)
+
 typedef struct utl_MessageDef {
     uint32_t id;
     uint16_t layer;
