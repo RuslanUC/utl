@@ -15,7 +15,7 @@ static int32_t ro_vector_pos(const utl_RoVector* vector, const int32_t index) {
     return vector->message_def->element_size * index;
 }
 
-utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, int32_t elements_count) {
+utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, int32_t elements_count, utl_Status* status) {
     const bool const_element_size = message_def->type < STATIC_FIELDS_END;
 
     utl_RoVector* vector = malloc(sizeof(utl_RoVector) + (const_element_size ? 0 : sizeof(int32_t) * elements_count));
@@ -33,7 +33,7 @@ utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* d
         .size = size,
     };
 
-    if(!utl_RoVector_get_positions(message_def, def_pool, &buffer, elements_count, vector->field_positions)) {
+    if(!utl_RoVector_get_positions(message_def, def_pool, &buffer, elements_count, vector->field_positions, status)) {
         free(vector);
         return false;
     }
@@ -191,7 +191,7 @@ utl_RoMessage* utl_RoVector_getMessage(const utl_RoVector* vector, const int32_t
     if (!new_def)
         return NULL;
 
-    return utl_RoMessage_new(new_def, vector->def_pool, vector->data + pos, size - 4, NULL);
+    return utl_RoMessage_new(new_def, vector->def_pool, vector->data + pos, size - 4, NULL, NULL);
 }
 
 utl_RoVector* utl_RoVector_getVector(const utl_RoVector* vector, const int32_t index) {
@@ -212,5 +212,5 @@ utl_RoVector* utl_RoVector_getVector(const utl_RoVector* vector, const int32_t i
     const int32_t elements_count = *(int32_t*)(vector->data + pos);
     pos += 4;
 
-    return utl_RoVector_new(vector->message_def->sub.vector_def, vector->def_pool, vector->data + pos, size - 8, elements_count);
+    return utl_RoVector_new(vector->message_def->sub.vector_def, vector->def_pool, vector->data + pos, size - 8, elements_count, NULL);
 }

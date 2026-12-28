@@ -11,7 +11,7 @@
 #include "decoder.h"
 #include "ro.h"
 
-utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, const int32_t size, size_t* bytes_read) {
+utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, const int32_t size, size_t* bytes_read, utl_Status* status) {
     utl_RoMessage* message = malloc(sizeof(utl_RoMessage) + sizeof(int32_t) * message_def->fields_num);
     message->message_def = message_def;
     message->userdata = NULL;
@@ -26,7 +26,7 @@ utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_p
         .size = size,
     };
 
-    if(!utl_RoMessage_get_positions(message_def, def_pool, &buffer, message->field_positions)) {
+    if(!utl_RoMessage_get_positions(message_def, def_pool, &buffer, message->field_positions, status)) {
         free(message);
         return false;
     }
@@ -183,7 +183,7 @@ utl_RoMessage* utl_RoMessage_getMessage(const utl_RoMessage* message, const utl_
     if (!new_def)
         return NULL;
 
-    return utl_RoMessage_new(new_def, message->def_pool, message->data + pos, size - 4, NULL);
+    return utl_RoMessage_new(new_def, message->def_pool, message->data + pos, size - 4, NULL, NULL);
 }
 
 utl_RoVector* utl_RoMessage_getVector(const utl_RoMessage* message, const utl_FieldDef* field) {
@@ -205,5 +205,5 @@ utl_RoVector* utl_RoMessage_getVector(const utl_RoMessage* message, const utl_Fi
     const int32_t elements_count = *(int32_t*)(message->data + pos);
     pos += 4;
 
-    return utl_RoVector_new(field->sub.vector_def, message->def_pool, message->data + pos, size - 8, elements_count);
+    return utl_RoVector_new(field->sub.vector_def, message->def_pool, message->data + pos, size - 8, elements_count, NULL);
 }

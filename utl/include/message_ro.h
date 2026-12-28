@@ -5,6 +5,7 @@
 #include "message_hdr.h"
 #include "vector_ro.h"
 #include "builtins.h"
+#include "status.h"
 
 // Read-only zero-copy version of utl_Message
 typedef struct utl_RoMessage {
@@ -16,7 +17,7 @@ typedef struct utl_RoMessage {
     int32_t* field_positions;
 } utl_RoMessage;
 
-utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, int32_t size, size_t* bytes_read);
+utl_RoMessage* utl_RoMessage_new(utl_MessageDef* message_def, utl_DefPool* def_pool, uint8_t* data, int32_t size, size_t* bytes_read, utl_Status* status);
 void utl_RoMessage_free(utl_RoMessage* message);
 
 bool utl_RoMessage_hasField(const utl_RoMessage* message, const utl_FieldDef* field);

@@ -26,7 +26,7 @@ uint8_t* utl_DecodeBuf_read(utl_DecodeBuf* buf, const int32_t n) {
 static bool check_not_eof(const utl_DecodeBuf* buf, utl_Status* status, const int32_t need_bytes) {
     if(buf->size - buf->pos >= need_bytes)
         return true;
-    utl_Status_set_error(status, "Unexpected EOF");
+    utl_Status_set_error(status, "Unexpected end of buffer");
     return false;
 }
 

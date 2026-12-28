@@ -860,7 +860,7 @@ def test_utf8_checking_in_deserialization(readonly: bool) -> None:
 
     assert bytesObj.deserialize_bytes(serialized, readonly).data == bytes_obj.data
 
-    with pytest.raises(ValueError, match="Failed to read" if readonly else "Invalid utf8"):
+    with pytest.raises(ValueError, match="Invalid utf8"):
         stringObj.deserialize_bytes(serialized, readonly)
 
 

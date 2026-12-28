@@ -6,6 +6,7 @@
 #include "vector_hdr.h"
 #include "builtins.h"
 #include "def_pool.h"
+#include "status.h"
 
 struct utl_RoMessage;
 
@@ -19,7 +20,7 @@ typedef struct utl_RoVector {
     int32_t* field_positions;
 } utl_RoVector;
 
-utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, int32_t elements_count);
+utl_RoVector* utl_RoVector_new(utl_MessageDefVector* message_def, utl_DefPool* def_pool, uint8_t* data, size_t size, int32_t elements_count, utl_Status* status);
 void utl_RoVector_free(utl_RoVector* vector);
 int32_t utl_RoVector_size(const utl_RoVector* vector);
 bool utl_RoVector_equals(const utl_RoVector* a, const utl_RoVector* b);
