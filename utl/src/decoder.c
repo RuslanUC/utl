@@ -373,6 +373,8 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
             break;
         }
         case TLOBJECT: {
+            if(!check_not_eof(buf, status, 4))
+                return false;
             const uint32_t tl_id = utl_decode_uint32(buf);
             utl_MessageDef* new_def = utl_DefPool_getMessage(def_pool, tl_id);
             if (!new_def) {
@@ -401,6 +403,8 @@ bool utl_decode_field(const utl_Message* message, utl_DefPool* def_pool, const u
             break;
         }
         case VECTOR: {
+            if(!check_not_eof(buf, status, 8))
+                return false;
             if(utl_decode_uint32(buf) != VECTOR_CONSTR) {
                 utl_Status_set_error(status, "Expected vector id");
                 return false;
